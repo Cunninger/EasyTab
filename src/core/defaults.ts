@@ -131,3 +131,34 @@ export function mergeSettings(
     showQuickNumbers: pickBoolean(input.showQuickNumbers, DEFAULT_SETTINGS.showQuickNumbers),
   };
 }
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function serializeSettings(settings: EasyTabSettings): string {
+  return JSON.stringify(
+    {
+      app: 'EasyTab',
+      schemaVersion: 1,
+      settings: mergeSettings(settings),
+    },
+    null,
+    2,
+  );
+}
+
+export function parseImportedSettings(rawText: string): EasyTabSettings {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error('Invalid JSON');
+  }
+  if (!isPlainObject(parsed)) {
+    throw new Error('Settings file must be a JSON object');
+  }
+  const candidate =
+    'settings' in parsed && isPlainObject(parsed.settings) ? parsed.settings : parsed;
+  return mergeSettings(candidate);
+}

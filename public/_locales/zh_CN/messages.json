@@ -464,5 +464,26 @@
   },
   "toastUngroupedNone": {
     "message": "当前没有需要解散的原生标签组"
+  },
+  "optBackupTitle": {
+    "message": "配置备份与迁移"
+  },
+  "optBackupDesc": {
+    "message": "将当前自定义设置导出为 JSON 文件，换电脑或重装测试时一键导入还原。"
+  },
+  "optExportBtn": {
+    "message": "导出配置"
+  },
+  "optImportBtn": {
+    "message": "导入配置"
+  },
+  "optExportedToast": {
+    "message": "配置已导出"
+  },
+  "optImportedToast": {
+    "message": "配置已导入并生效"
+  },
+  "optImportInvalidToast": {
+    "message": "无效的配置文件"
   }
 }

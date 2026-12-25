@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, mergeSettings } from '../defaults';
+import {
+  DEFAULT_SETTINGS,
+  mergeSettings,
+  parseImportedSettings,
+  serializeSettings,
+} from '../defaults';
 
 describe('defaults / mergeSettings', () => {
   it('returns default settings when input is missing', () => {
@@ -53,5 +58,29 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ minTabsToGroup: Number.NaN }).minTabsToGroup).toBe(
       DEFAULT_SETTINGS.minTabsToGroup,
     );
+  });
+
+  it('serializes and parses exported settings JSON safely', () => {
+    const custom = mergeSettings({
+      defaultViewMode: 'domain',
+      groupLayout: 'sidebar',
+      domainGranularity: 'subdomain',
+      sidebarWidth: 260,
+      accentColor: 'emerald',
+      glassStyle: 'crystal',
+      showUrlSubtitle: true,
+    });
+    const json = serializeSettings(custom);
+    expect(parseImportedSettings(json)).toEqual(custom);
+
+    const fromRawPartial = parseImportedSettings(
+      JSON.stringify({ sidebarWidth: 999, theme: 'dark', unknownKey: 123 }),
+    );
+    expect(fromRawPartial.sidebarWidth).toBe(320);
+    expect(fromRawPartial.theme).toBe('dark');
+    expect(fromRawPartial.defaultViewMode).toBe(DEFAULT_SETTINGS.defaultViewMode);
+
+    expect(() => parseImportedSettings('not json')).toThrow();
+    expect(() => parseImportedSettings('[1,2,3]')).toThrow();
   });
 });

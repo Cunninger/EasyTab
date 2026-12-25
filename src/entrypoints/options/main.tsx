@@ -1,9 +1,14 @@
 import { render } from 'preact';
-import { useCallback, useEffect, useState } from 'preact/hooks';
-import { DEFAULT_SETTINGS } from '../../core/defaults';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import {
+  DEFAULT_SETTINGS,
+  parseImportedSettings,
+  serializeSettings,
+} from '../../core/defaults';
 import { t } from '../../core/i18n';
 import type {
   AccentColorMode,
+  ContentMessage,
   DensityMode,
   DomainGranularity,
   EasyTabSettings,
@@ -17,6 +22,7 @@ import type {
   ViewMode,
 } from '../../core/types';
 import { sendRuntimeMessage } from '../../ui/api';
+import { SwitcherApp } from '../../ui/components/SwitcherApp';
 import { useResolvedTheme } from '../../ui/hooks/useResolvedTheme';
 import { LivePreview } from './LivePreview';
 import '../../ui/styles.css';
@@ -198,12 +204,21 @@ function OptionsApp() {
   const [loaded, setLoaded] = useState(false);
   const [activeNav, setActiveNav] = useState<NavSection>('general');
   const [toast, setToast] = useState<string | null>(null);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const [overlayStep, setOverlayStep] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const resolvedTheme = useResolvedTheme(settings.theme);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 1600);
+    window.setTimeout(() => setToast(null), 1800);
+  }, []);
+
+  const refreshSettings = useCallback(() => {
+    void sendRuntimeMessage<EasyTabSettings>({ type: 'GET_SETTINGS' })
+      .then((loadedSettings) => setSettings(loadedSettings))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -216,6 +231,74 @@ function OptionsApp() {
       setLoaded(true);
     });
   }, []);
+
+  // Native centered overlay inside EasyTab's own options page (no content script needed)
+  useEffect(() => {
+    if (typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
+    const handleRuntimeMessage = (
+      message: ContentMessage,
+      _sender: chrome.runtime.MessageSender,
+      sendResponse: (response: { ok: boolean }) => void,
+    ) => {
+      if (message?.type !== 'OPEN_OR_STEP_OVERLAY') return false;
+      setOverlayOpen((prevOpen) => {
+        if (prevOpen) {
+          setOverlayStep((s) => s + 1);
+        } else {
+          setOverlayStep(0);
+        }
+        return true;
+      });
+      sendResponse({ ok: true });
+      return false;
+    };
+    chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+    return () => {
+      chrome.runtime.onMessage.removeListener(handleRuntimeMessage);
+    };
+  }, []);
+
+  const closeOverlay = useCallback(() => {
+    setOverlayOpen(false);
+    refreshSettings();
+  }, [refreshSettings]);
+
+  const handleExport = useCallback(() => {
+    const json = serializeSettings(settings);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'easytab-settings.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(t('optExportedToast'));
+  }, [settings, showToast]);
+
+  const handleImportFile = useCallback(
+    async (file: File | undefined) => {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const imported = parseImportedSettings(text);
+        const saved = await sendRuntimeMessage<EasyTabSettings>({
+          type: 'SAVE_SETTINGS',
+          patch: imported,
+        });
+        setSettings(saved);
+        showToast(t('optImportedToast'));
+      } catch {
+        showToast(t('optImportInvalidToast'));
+      } finally {
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
+      }
+    },
+    [showToast],
+  );
 
   const update = useCallback(
     async <K extends keyof EasyTabSettings>(key: K, value: EasyTabSettings[K]) => {
@@ -313,7 +396,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.4.0'}
+                  : '0.4.2'}
               </div>
             </div>
           </div>
@@ -416,6 +499,36 @@ function OptionsApp() {
                       { value: 'currentWindow', label: t('optScopeCurrentWindow') },
                     ]}
                   />
+                </SettingRow>
+              </section>
+
+              <section class="opt-group">
+                <SettingRow label={t('optBackupTitle')} description={t('optBackupDesc')}>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    class="hidden"
+                    onChange={(e) => {
+                      const file = (e.target as HTMLInputElement).files?.[0];
+                      void handleImportFile(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    class="opt-btn-quiet"
+                    style={{
+                      borderColor: 'var(--opt-border)',
+                      backgroundColor: 'var(--opt-surface)',
+                      color: 'var(--opt-ink)',
+                    }}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {t('optImportBtn')}
+                  </button>
+                  <button type="button" class="opt-btn-primary" onClick={handleExport}>
+                    {t('optExportBtn')}
+                  </button>
                 </SettingRow>
               </section>
             </>
@@ -680,6 +793,32 @@ function OptionsApp() {
           )}
         </div>
       </main>
+
+      {overlayOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: '0',
+            zIndex: 2147483647,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px 16px',
+            backgroundColor: 'rgba(0, 0, 0, 0.18)',
+          }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              closeOverlay();
+            }
+          }}
+        >
+          <SwitcherApp
+            hostMode="overlay"
+            stepSignal={overlayStep}
+            onRequestClose={closeOverlay}
+          />
+        </div>
+      )}
 
       {toast && (
         <div

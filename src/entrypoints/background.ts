@@ -183,8 +183,11 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
       collapsed: Boolean(g.collapsed),
     }));
 
-  const isRestrictedFallback = activeTabInCurrent
-    ? isRestrictedUrl(activeTabInCurrent.url || activeTabInCurrent.pendingUrl)
+  const activeUrl = activeTabInCurrent
+    ? activeTabInCurrent.url || activeTabInCurrent.pendingUrl
+    : undefined;
+  const isRestrictedFallback = activeUrl
+    ? !isOwnOptionsUrl(activeUrl) && isRestrictedUrl(activeUrl)
     : false;
 
   return {
@@ -280,6 +283,15 @@ async function sendOverlayMessageWithTimeout(
   });
 }
 
+function isOwnOptionsUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl) return false;
+  try {
+    return rawUrl.startsWith(chrome.runtime.getURL('options.html'));
+  } catch {
+    return false;
+  }
+}
+
 async function handleToggleCommand(): Promise<void> {
   const settings = await readSettings();
   if (settings.presentationMode === 'popup') {
@@ -294,7 +306,8 @@ async function handleToggleCommand(): Promise<void> {
   }
 
   const url = activeTab.url || activeTab.pendingUrl;
-  if (isRestrictedUrl(url)) {
+  const ownOptions = isOwnOptionsUrl(url);
+  if (!ownOptions && isRestrictedUrl(url)) {
     await openFallbackPopup();
     return;
   }
@@ -306,8 +319,12 @@ async function handleToggleCommand(): Promise<void> {
     shortcut: shortcut || DEFAULT_SHORTCUT,
   };
 
-  let delivered = await sendOverlayMessageWithTimeout(activeTab.id, payload);
-  if (!delivered) {
+  let delivered = await sendOverlayMessageWithTimeout(
+    activeTab.id,
+    payload,
+    ownOptions ? 350 : 180,
+  );
+  if (!delivered && !ownOptions) {
     // Dynamically inject into pre-existing tabs that were open before extension load/reload
     try {
       await chrome.scripting.executeScript({

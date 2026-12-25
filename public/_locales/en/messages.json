@@ -464,5 +464,26 @@
   },
   "toastUngroupedNone": {
     "message": "No native tab groups to ungroup"
+  },
+  "optBackupTitle": {
+    "message": "Backup & restore"
+  },
+  "optBackupDesc": {
+    "message": "Export or import your EasyTab settings as JSON across devices or fresh installs."
+  },
+  "optExportBtn": {
+    "message": "Export JSON"
+  },
+  "optImportBtn": {
+    "message": "Import JSON"
+  },
+  "optExportedToast": {
+    "message": "Settings exported"
+  },
+  "optImportedToast": {
+    "message": "Settings imported"
+  },
+  "optImportInvalidToast": {
+    "message": "Invalid settings JSON file"
   }
 }
