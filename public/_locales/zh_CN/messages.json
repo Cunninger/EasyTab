@@ -1,0 +1,322 @@
+{
+  "extName": {
+    "message": "EasyTab"
+  },
+  "extDescription": {
+    "message": "类 macOS AltTab 的 Chrome 标签页极速切换插件，支持多维实时分组、按域名自动成组与纯键盘原生标签组管理。"
+  },
+  "commandToggleSwitcher": {
+    "message": "唤起或步进 EasyTab 切换面板"
+  },
+  "searchPlaceholder": {
+    "message": "按标题、URL 或标签组筛选..."
+  },
+  "searchAriaLabel": {
+    "message": "搜索标签页"
+  },
+  "viewTabGroups": {
+    "message": "标签组"
+  },
+  "viewWindow": {
+    "message": "窗口"
+  },
+  "viewDomain": {
+    "message": "域名"
+  },
+  "viewMru": {
+    "message": "最近"
+  },
+  "groupUngrouped": {
+    "message": "未分组"
+  },
+  "groupInternal": {
+    "message": "浏览器与内部页面"
+  },
+  "groupWindowTitle": {
+    "message": "窗口 $1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "groupUntitled": {
+    "message": "未命名分组"
+  },
+  "actionAutoGroupDomains": {
+    "message": "按域名成组"
+  },
+  "actionGroupThisDomain": {
+    "message": "归入组"
+  },
+  "actionCloseGroup": {
+    "message": "关闭整组"
+  },
+  "actionCloseTab": {
+    "message": "关闭标签页"
+  },
+  "actionMuteTab": {
+    "message": "静音"
+  },
+  "actionUnmuteTab": {
+    "message": "取消静音"
+  },
+  "actionPinTab": {
+    "message": "置顶"
+  },
+  "actionUnpinTab": {
+    "message": "取消置顶"
+  },
+  "actionManageGroup": {
+    "message": "标签组"
+  },
+  "actionOpenSettings": {
+    "message": "设置"
+  },
+  "actionCollapseGroup": {
+    "message": "折叠分组"
+  },
+  "actionExpandGroup": {
+    "message": "展开分组"
+  },
+  "groupMenuTitle": {
+    "message": "移动到原生标签组"
+  },
+  "groupMenuRemove": {
+    "message": "移出当前分组"
+  },
+  "groupMenuNewPlaceholder": {
+    "message": "输入新组名..."
+  },
+  "groupMenuCreate": {
+    "message": "新建"
+  },
+  "groupMenuNoExisting": {
+    "message": "当前窗口暂无原生标签组"
+  },
+  "groupMenuBack": {
+    "message": "返回"
+  },
+  "emptyNoTabs": {
+    "message": "暂无打开的标签页"
+  },
+  "emptyNoMatches": {
+    "message": "未找到匹配的标签页"
+  },
+  "toastGroupedResult": {
+    "message": "已将 $1 个标签页归入 $2 个原生组",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      },
+      "2": {
+        "content": "$2"
+      }
+    }
+  },
+  "toastGroupedNone": {
+    "message": "没有符合成组条件的标签页"
+  },
+  "toastClosedGroup": {
+    "message": "已关闭 $1 个标签页",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastError": {
+    "message": "操作失败：$1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "footerNavigate": {
+    "message": "切换选中"
+  },
+  "footerSwitch": {
+    "message": "跳转"
+  },
+  "footerRelease": {
+    "message": "松开修饰键立即跳转"
+  },
+  "footerCancel": {
+    "message": "取消"
+  },
+  "footerClose": {
+    "message": "关闭"
+  },
+  "footerGroup": {
+    "message": "分组"
+  },
+  "badgePinned": {
+    "message": "已置顶"
+  },
+  "badgeAudible": {
+    "message": "播放中"
+  },
+  "badgeMuted": {
+    "message": "已静音"
+  },
+  "badgeDiscarded": {
+    "message": "已休眠"
+  },
+  "badgeCurrentWindow": {
+    "message": "当前"
+  },
+  "fallbackNotice": {
+    "message": "当前为受限页面，已自动切换为备用面板"
+  },
+  "optionsTitle": {
+    "message": "EasyTab 设置"
+  },
+  "optionsSubtitle": {
+    "message": "自定义 EasyTab 的唤起方式、分组规则与毛玻璃外观。"
+  },
+  "optionsSectionBehavior": {
+    "message": "行为与触发手感"
+  },
+  "optionsSectionGrouping": {
+    "message": "分组与按域名成组"
+  },
+  "optionsSectionAppearance": {
+    "message": "外观与角标"
+  },
+  "optionsSectionShortcut": {
+    "message": "快捷键"
+  },
+  "optPresentationMode": {
+    "message": "弹出容器形态"
+  },
+  "optPresentationModeDesc": {
+    "message": "居中悬浮层在 chrome:// 等受限页面会自动降级为 Popup 面板。"
+  },
+  "optPresentationOverlay": {
+    "message": "页面居中悬浮（受限页自动降级）"
+  },
+  "optPresentationPopup": {
+    "message": "仅工具栏 Popup"
+  },
+  "optTriggerMode": {
+    "message": "触发手感"
+  },
+  "optTriggerModeDesc": {
+    "message": "唤起筛选适合搜索与管理；按住松开更接近 macOS 原生 AltTab。"
+  },
+  "optTriggerToggle": {
+    "message": "唤起后选择过滤（Toggle）"
+  },
+  "optTriggerHold": {
+    "message": "按住连按、松开跳转（Hold & Release）"
+  },
+  "optDefaultView": {
+    "message": "默认分组视图"
+  },
+  "optDefaultViewDesc": {
+    "message": "每次打开切换面板时默认显示的视图。"
+  },
+  "optTabScope": {
+    "message": "标签页范围"
+  },
+  "optTabScopeDesc": {
+    "message": "选择显示全部窗口的标签页，还是仅显示当前窗口。"
+  },
+  "optScopeAllWindows": {
+    "message": "全部窗口"
+  },
+  "optScopeCurrentWindow": {
+    "message": "仅当前窗口"
+  },
+  "optDomainGranularity": {
+    "message": "域名匹配粒度"
+  },
+  "optDomainGranularityDesc": {
+    "message": "主域名模式会将 docs.github.com 与 github.com 合并到同一组。"
+  },
+  "optGranularityEtld1": {
+    "message": "主域名（eTLD+1）"
+  },
+  "optGranularityHostname": {
+    "message": "完整主机名"
+  },
+  "optMinTabsToGroup": {
+    "message": "自动成组最小标签数"
+  },
+  "optMinTabsToGroupDesc": {
+    "message": "全量一键按域名成组时，仅对达到该数量的域名创建原生组。"
+  },
+  "optSkipGrouped": {
+    "message": "跳过已分组标签页"
+  },
+  "optSkipGroupedDesc": {
+    "message": "保留已属于其他 Chrome 原生标签组的标签页，不移动它们。"
+  },
+  "optSkipPinned": {
+    "message": "跳过置顶标签页"
+  },
+  "optSkipPinnedDesc": {
+    "message": "一键按域名成组时不移动已置顶的标签页。"
+  },
+  "optTheme": {
+    "message": "主题外观"
+  },
+  "optThemeSystem": {
+    "message": "跟随系统"
+  },
+  "optThemeLight": {
+    "message": "浅色毛玻璃"
+  },
+  "optThemeDark": {
+    "message": "深色毛玻璃"
+  },
+  "optDensity": {
+    "message": "列表密度"
+  },
+  "optDensityCompact": {
+    "message": "紧凑"
+  },
+  "optDensityComfortable": {
+    "message": "舒适"
+  },
+  "optShowSearchBar": {
+    "message": "显示搜索框"
+  },
+  "optShowSearchBarDesc": {
+    "message": "关闭可获得极简 AltTab 纯列表；开启支持按标题、URL 与组名过滤。"
+  },
+  "optShowWindowBadge": {
+    "message": "显示窗口编号角标"
+  },
+  "optShowGroupBadge": {
+    "message": "显示标签组角标"
+  },
+  "optShowQuickNumbers": {
+    "message": "显示快捷数字编号（1-9）"
+  },
+  "optCurrentShortcut": {
+    "message": "当前生效快捷键"
+  },
+  "optShortcutUnbound": {
+    "message": "未绑定（可能与系统或其他扩展冲突）"
+  },
+  "optShortcutHint": {
+    "message": "Alt+Tab 等系统保留快捷键无法被扩展接管，可在 Chrome 扩展快捷键页面自由修改。"
+  },
+  "optOpenShortcuts": {
+    "message": "前往 Chrome 修改"
+  },
+  "optResetDefaults": {
+    "message": "恢复默认设置"
+  },
+  "optResetConfirm": {
+    "message": "确定将 EasyTab 全部设置恢复为默认值吗？"
+  },
+  "optSavedToast": {
+    "message": "已保存"
+  },
+  "optResetToast": {
+    "message": "已恢复默认设置"
+  }
+}

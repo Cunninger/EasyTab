@@ -1,0 +1,322 @@
+{
+  "extName": {
+    "message": "EasyTab"
+  },
+  "extDescription": {
+    "message": "AltTab-style fast tab switcher for Chrome with multi-view grouping, domain auto-grouping, and keyboard-first Tab Groups management."
+  },
+  "commandToggleSwitcher": {
+    "message": "Open or step through EasyTab switcher"
+  },
+  "searchPlaceholder": {
+    "message": "Filter tabs by title, URL, or group..."
+  },
+  "searchAriaLabel": {
+    "message": "Search tabs"
+  },
+  "viewTabGroups": {
+    "message": "Groups"
+  },
+  "viewWindow": {
+    "message": "Windows"
+  },
+  "viewDomain": {
+    "message": "Domains"
+  },
+  "viewMru": {
+    "message": "Recent"
+  },
+  "groupUngrouped": {
+    "message": "Ungrouped"
+  },
+  "groupInternal": {
+    "message": "Browser & Internal"
+  },
+  "groupWindowTitle": {
+    "message": "Window $1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "groupUntitled": {
+    "message": "Untitled Group"
+  },
+  "actionAutoGroupDomains": {
+    "message": "Group by domain"
+  },
+  "actionGroupThisDomain": {
+    "message": "Group"
+  },
+  "actionCloseGroup": {
+    "message": "Close group"
+  },
+  "actionCloseTab": {
+    "message": "Close tab"
+  },
+  "actionMuteTab": {
+    "message": "Mute tab"
+  },
+  "actionUnmuteTab": {
+    "message": "Unmute tab"
+  },
+  "actionPinTab": {
+    "message": "Pin tab"
+  },
+  "actionUnpinTab": {
+    "message": "Unpin tab"
+  },
+  "actionManageGroup": {
+    "message": "Tab group"
+  },
+  "actionOpenSettings": {
+    "message": "Settings"
+  },
+  "actionCollapseGroup": {
+    "message": "Collapse group"
+  },
+  "actionExpandGroup": {
+    "message": "Expand group"
+  },
+  "groupMenuTitle": {
+    "message": "Move to Tab Group"
+  },
+  "groupMenuRemove": {
+    "message": "Remove from group"
+  },
+  "groupMenuNewPlaceholder": {
+    "message": "New group name..."
+  },
+  "groupMenuCreate": {
+    "message": "Create"
+  },
+  "groupMenuNoExisting": {
+    "message": "No groups in this window yet"
+  },
+  "groupMenuBack": {
+    "message": "Back"
+  },
+  "emptyNoTabs": {
+    "message": "No open tabs found"
+  },
+  "emptyNoMatches": {
+    "message": "No matching tabs"
+  },
+  "toastGroupedResult": {
+    "message": "Grouped $1 tabs into $2 group(s)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      },
+      "2": {
+        "content": "$2"
+      }
+    }
+  },
+  "toastGroupedNone": {
+    "message": "No eligible tabs to group"
+  },
+  "toastClosedGroup": {
+    "message": "Closed $1 tab(s)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastError": {
+    "message": "Action failed: $1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "footerNavigate": {
+    "message": "Navigate"
+  },
+  "footerSwitch": {
+    "message": "Switch"
+  },
+  "footerRelease": {
+    "message": "Release modifier to switch"
+  },
+  "footerCancel": {
+    "message": "Cancel"
+  },
+  "footerClose": {
+    "message": "Close"
+  },
+  "footerGroup": {
+    "message": "Group"
+  },
+  "badgePinned": {
+    "message": "Pinned"
+  },
+  "badgeAudible": {
+    "message": "Playing audio"
+  },
+  "badgeMuted": {
+    "message": "Muted"
+  },
+  "badgeDiscarded": {
+    "message": "Suspended"
+  },
+  "badgeCurrentWindow": {
+    "message": "Current"
+  },
+  "fallbackNotice": {
+    "message": "Restricted page: opened fallback switcher"
+  },
+  "optionsTitle": {
+    "message": "EasyTab Settings"
+  },
+  "optionsSubtitle": {
+    "message": "Customize how EasyTab opens, groups, and looks across Chrome."
+  },
+  "optionsSectionBehavior": {
+    "message": "Behavior & Trigger"
+  },
+  "optionsSectionGrouping": {
+    "message": "Grouping & Domain Auto-Group"
+  },
+  "optionsSectionAppearance": {
+    "message": "Appearance & Badges"
+  },
+  "optionsSectionShortcut": {
+    "message": "Keyboard Shortcut"
+  },
+  "optPresentationMode": {
+    "message": "Popup container"
+  },
+  "optPresentationModeDesc": {
+    "message": "Centered overlay automatically falls back to popup on chrome:// and restricted pages."
+  },
+  "optPresentationOverlay": {
+    "message": "Centered overlay (auto fallback)"
+  },
+  "optPresentationPopup": {
+    "message": "Toolbar popup only"
+  },
+  "optTriggerMode": {
+    "message": "Trigger feel"
+  },
+  "optTriggerModeDesc": {
+    "message": "Toggle keeps the switcher open for filtering; Hold & Release switches when releasing the modifier key."
+  },
+  "optTriggerToggle": {
+    "message": "Toggle & filter"
+  },
+  "optTriggerHold": {
+    "message": "Hold & release (AltTab)"
+  },
+  "optDefaultView": {
+    "message": "Default grouping view"
+  },
+  "optDefaultViewDesc": {
+    "message": "Initial view when EasyTab opens."
+  },
+  "optTabScope": {
+    "message": "Tab scope"
+  },
+  "optTabScopeDesc": {
+    "message": "Choose whether to list tabs from all windows or only the active window."
+  },
+  "optScopeAllWindows": {
+    "message": "All windows"
+  },
+  "optScopeCurrentWindow": {
+    "message": "Current window only"
+  },
+  "optDomainGranularity": {
+    "message": "Domain matching granularity"
+  },
+  "optDomainGranularityDesc": {
+    "message": "Root domain merges subdomains (e.g. docs.github.com into github.com)."
+  },
+  "optGranularityEtld1": {
+    "message": "Root domain (eTLD+1)"
+  },
+  "optGranularityHostname": {
+    "message": "Full hostname"
+  },
+  "optMinTabsToGroup": {
+    "message": "Minimum tabs to auto-group"
+  },
+  "optMinTabsToGroupDesc": {
+    "message": "Only domains with at least this many eligible tabs are grouped automatically."
+  },
+  "optSkipGrouped": {
+    "message": "Skip already grouped tabs"
+  },
+  "optSkipGroupedDesc": {
+    "message": "Keep tabs that already belong to a Chrome Tab Group untouched."
+  },
+  "optSkipPinned": {
+    "message": "Skip pinned tabs"
+  },
+  "optSkipPinnedDesc": {
+    "message": "Do not move pinned tabs during domain auto-grouping."
+  },
+  "optTheme": {
+    "message": "Theme"
+  },
+  "optThemeSystem": {
+    "message": "Follow system"
+  },
+  "optThemeLight": {
+    "message": "Light glass"
+  },
+  "optThemeDark": {
+    "message": "Dark glass"
+  },
+  "optDensity": {
+    "message": "List density"
+  },
+  "optDensityCompact": {
+    "message": "Compact"
+  },
+  "optDensityComfortable": {
+    "message": "Comfortable"
+  },
+  "optShowSearchBar": {
+    "message": "Show search bar"
+  },
+  "optShowSearchBarDesc": {
+    "message": "Hide for a minimal AltTab-only list; turn on to filter by title, URL, or group."
+  },
+  "optShowWindowBadge": {
+    "message": "Show window index badge"
+  },
+  "optShowGroupBadge": {
+    "message": "Show tab group badge"
+  },
+  "optShowQuickNumbers": {
+    "message": "Show quick-jump numbers (1-9)"
+  },
+  "optCurrentShortcut": {
+    "message": "Current shortcut"
+  },
+  "optShortcutUnbound": {
+    "message": "Not assigned (may conflict with another extension or OS)"
+  },
+  "optShortcutHint": {
+    "message": "System reserved combos like Alt+Tab cannot be captured by extensions. Customize it in Chrome Shortcuts."
+  },
+  "optOpenShortcuts": {
+    "message": "Customize in Chrome"
+  },
+  "optResetDefaults": {
+    "message": "Reset to defaults"
+  },
+  "optResetConfirm": {
+    "message": "Reset all EasyTab settings to defaults?"
+  },
+  "optSavedToast": {
+    "message": "Saved"
+  },
+  "optResetToast": {
+    "message": "Defaults restored"
+  }
+}

@@ -1,0 +1,145 @@
+export type PresentationMode = 'overlay' | 'popup';
+export type TriggerMode = 'toggle' | 'hold-release';
+export type ViewMode = 'tabGroups' | 'window' | 'domain' | 'mru';
+export type TabScope = 'allWindows' | 'currentWindow';
+export type DomainGranularity = 'etld1' | 'hostname';
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type DensityMode = 'compact' | 'comfortable';
+export type HostMode = 'overlay' | 'popup' | 'window';
+
+export type ChromeGroupColor =
+  | 'grey'
+  | 'blue'
+  | 'red'
+  | 'yellow'
+  | 'green'
+  | 'pink'
+  | 'purple'
+  | 'cyan'
+  | 'orange';
+
+export interface EasyTabSettings {
+  presentationMode: PresentationMode;
+  triggerMode: TriggerMode;
+  defaultViewMode: ViewMode;
+  tabScope: TabScope;
+  domainGranularity: DomainGranularity;
+  minTabsToGroup: number;
+  skipGrouped: boolean;
+  skipPinned: boolean;
+  theme: ThemeMode;
+  density: DensityMode;
+  showSearchBar: boolean;
+  showWindowBadge: boolean;
+  showGroupBadge: boolean;
+  showQuickNumbers: boolean;
+}
+
+export interface TabItem {
+  id: number;
+  windowId: number;
+  windowIndex: number; // 1-based display index
+  index: number;
+  title: string;
+  url: string;
+  favIconUrl?: string;
+  groupId: number; // -1 when ungrouped
+  pinned: boolean;
+  audible: boolean;
+  muted: boolean;
+  discarded: boolean;
+  active: boolean;
+  lastAccessed?: number;
+}
+
+export interface TabGroupInfo {
+  id: number;
+  windowId: number;
+  title: string;
+  color: ChromeGroupColor;
+  collapsed: boolean;
+}
+
+export interface WindowInfo {
+  id: number;
+  windowIndex: number; // 1-based display index
+  focused: boolean;
+}
+
+export interface SwitcherSnapshot {
+  tabs: TabItem[];
+  groups: TabGroupInfo[];
+  windows: WindowInfo[];
+  activeTabId: number | null;
+  currentWindowId: number | null;
+  shortcut: string;
+  settings: EasyTabSettings;
+  isRestrictedFallback?: boolean;
+}
+
+export type SectionKind = 'nativeGroup' | 'ungrouped' | 'window' | 'domain' | 'internal' | 'mru';
+
+export interface TabSection {
+  id: string;
+  kind: SectionKind;
+  title: string;
+  color?: ChromeGroupColor;
+  count: number;
+  tabs: TabItem[];
+  windowId?: number;
+  nativeGroupId?: number;
+  domainKey?: string;
+  defaultCollapsed?: boolean;
+}
+
+export interface DomainGroupPlanItem {
+  windowId: number;
+  domainKey: string;
+  tabIds: number[];
+  existingGroupId: number | null;
+  title: string;
+  color: ChromeGroupColor;
+}
+
+export interface DomainAutoGroupResult {
+  groupedTabCount: number;
+  groupCount: number;
+}
+
+export type RuntimeMessage =
+  | { type: 'GET_SNAPSHOT'; overrideWindowId?: number }
+  | { type: 'ACTIVATE_TAB'; tabId: number; windowId: number }
+  | { type: 'CLOSE_TABS'; tabIds: number[] }
+  | { type: 'TOGGLE_MUTE'; tabId: number; muted: boolean }
+  | { type: 'TOGGLE_PIN'; tabId: number; pinned: boolean }
+  | {
+      type: 'GROUP_BY_DOMAIN';
+      targetWindowId?: number;
+      targetDomainKey?: string;
+    }
+  | { type: 'MOVE_TAB_TO_GROUP'; tabId: number; groupId: number | null }
+  | {
+      type: 'CREATE_TAB_GROUP';
+      tabIds: number[];
+      title: string;
+      color?: ChromeGroupColor;
+    }
+  | { type: 'TOGGLE_GROUP_COLLAPSE'; groupId: number; collapsed: boolean }
+  | { type: 'CLOSE_GROUP'; groupId: number }
+  | { type: 'GET_SETTINGS' }
+  | { type: 'SAVE_SETTINGS'; patch: Partial<EasyTabSettings> }
+  | { type: 'RESET_SETTINGS' }
+  | { type: 'GET_SHORTCUT' }
+  | { type: 'OPEN_SHORTCUTS_PAGE' }
+  | { type: 'OPEN_OPTIONS_PAGE' }
+  | { type: 'CLOSE_FALLBACK_WINDOW' };
+
+export type ContentMessage = {
+  type: 'OPEN_OR_STEP_OVERLAY';
+  triggerMode: TriggerMode;
+  shortcut: string;
+};
+
+export type RuntimeResponse<T = unknown> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };

@@ -1,0 +1,536 @@
+import {
+  COMMAND_TOGGLE_SWITCHER,
+  DEFAULT_SETTINGS,
+  DEFAULT_SHORTCUT,
+  mergeSettings,
+  MRU_SESSION_KEY,
+  SETTINGS_STORAGE_KEY,
+} from '../core/defaults';
+import { pickStableGroupColor } from '../core/domain';
+import { planDomainAutoGroup } from '../core/grouping';
+import { reconcileMru, recordTabActivation, removeTabFromMru, sortTabsByMru } from '../core/mru';
+import { isRestrictedUrl } from '../core/restricted';
+import type {
+  ContentMessage,
+  DomainAutoGroupResult,
+  EasyTabSettings,
+  RuntimeMessage,
+  RuntimeResponse,
+  SwitcherSnapshot,
+  TabGroupInfo,
+  TabItem,
+  WindowInfo,
+} from '../core/types';
+
+let mruCache: number[] | null = null;
+let mruLoadPromise: Promise<number[]> | null = null;
+let fallbackWindowId: number | null = null;
+
+async function ensureMruLoaded(): Promise<number[]> {
+  if (mruCache !== null) return mruCache;
+  if (mruLoadPromise) return mruLoadPromise;
+
+  mruLoadPromise = (async () => {
+    try {
+      const stored = await chrome.storage.session.get(MRU_SESSION_KEY);
+      const raw = stored?.[MRU_SESSION_KEY];
+      const list = Array.isArray(raw) ? raw.filter((v): v is number => typeof v === 'number') : [];
+      const tabs = await chrome.tabs.query({});
+      const activeTabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const activeId = activeTabs[0]?.id ?? null;
+      const reconciled = reconcileMru(list, tabs.map((t) => ({
+        id: t.id ?? -1,
+        active: t.active,
+        lastAccessed: (t as chrome.tabs.Tab & { lastAccessed?: number }).lastAccessed,
+      })).filter((t) => t.id !== -1), activeId);
+      mruCache = reconciled;
+      await chrome.storage.session.set({ [MRU_SESSION_KEY]: reconciled });
+      return reconciled;
+    } catch {
+      mruCache = [];
+      return mruCache;
+    } finally {
+      mruLoadPromise = null;
+    }
+  })();
+
+  return mruLoadPromise;
+}
+
+async function persistMru(next: number[]): Promise<void> {
+  mruCache = next;
+  try {
+    await chrome.storage.session.set({ [MRU_SESSION_KEY]: next });
+  } catch {
+    // Ignore storage quota or shutdown errors
+  }
+}
+
+async function readSettings(): Promise<EasyTabSettings> {
+  try {
+    const stored = await chrome.storage.sync.get(SETTINGS_STORAGE_KEY);
+    return mergeSettings(stored?.[SETTINGS_STORAGE_KEY]);
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+async function writeSettings(next: EasyTabSettings): Promise<EasyTabSettings> {
+  const merged = mergeSettings(next);
+  await chrome.storage.sync.set({ [SETTINGS_STORAGE_KEY]: merged });
+  return merged;
+}
+
+async function getActiveShortcut(): Promise<string> {
+  try {
+    const commands = await chrome.commands.getAll();
+    const cmd = commands.find((c) => c.name === COMMAND_TOGGLE_SWITCHER);
+    return cmd?.shortcut ?? '';
+  } catch {
+    return DEFAULT_SHORTCUT;
+  }
+}
+
+async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapshot> {
+  const [settings, shortcut, rawWindows, rawGroups, rawTabs, mruOrder] = await Promise.all([
+    readSettings(),
+    getActiveShortcut(),
+    chrome.windows.getAll({ windowTypes: ['normal'] }),
+    chrome.tabGroups.query({}),
+    chrome.tabs.query({ windowType: 'normal' }),
+    ensureMruLoaded(),
+  ]);
+
+  const sortedWindows = rawWindows
+    .filter((w): w is chrome.windows.Window & { id: number } => typeof w.id === 'number')
+    .sort((a, b) => a.id - b.id);
+
+  const windowIndexMap = new Map<number, number>();
+  const windows: WindowInfo[] = sortedWindows.map((w, idx) => {
+    const windowIndex = idx + 1;
+    windowIndexMap.set(w.id, windowIndex);
+    return {
+      id: w.id,
+      windowIndex,
+      focused: Boolean(w.focused),
+    };
+  });
+
+  const focusedWindow =
+    (overrideWindowId !== undefined && sortedWindows.find((w) => w.id === overrideWindowId)) ||
+    sortedWindows.find((w) => w.focused) ||
+    sortedWindows[0] ||
+    null;
+
+  const currentWindowId = focusedWindow?.id ?? null;
+
+  const validTabs = rawTabs.filter(
+    (t): t is chrome.tabs.Tab & { id: number; windowId: number } =>
+      typeof t.id === 'number' && typeof t.windowId === 'number' && windowIndexMap.has(t.windowId),
+  );
+
+  const activeTabInCurrent =
+    validTabs.find((t) => t.windowId === currentWindowId && t.active) ?? null;
+  const activeTabId = activeTabInCurrent?.id ?? null;
+
+  const reconciledMru = reconcileMru(
+    mruOrder,
+    validTabs.map((t) => ({
+      id: t.id,
+      active: t.id === activeTabId,
+      lastAccessed: (t as chrome.tabs.Tab & { lastAccessed?: number }).lastAccessed,
+    })),
+    activeTabId,
+  );
+
+  if (reconciledMru.join(',') !== mruOrder.join(',')) {
+    void persistMru(reconciledMru);
+  }
+
+  const mappedTabs: TabItem[] = validTabs.map((t) => ({
+    id: t.id,
+    windowId: t.windowId,
+    windowIndex: windowIndexMap.get(t.windowId) ?? 1,
+    index: t.index,
+    title: t.title || t.url || 'New Tab',
+    url: t.url || t.pendingUrl || '',
+    favIconUrl: t.favIconUrl,
+    groupId: typeof t.groupId === 'number' ? t.groupId : -1,
+    pinned: Boolean(t.pinned),
+    audible: Boolean(t.audible),
+    muted: Boolean(t.mutedInfo?.muted),
+    discarded: Boolean(t.discarded),
+    active: Boolean(t.active),
+    lastAccessed: (t as chrome.tabs.Tab & { lastAccessed?: number }).lastAccessed,
+  }));
+
+  const scopedTabs =
+    settings.tabScope === 'currentWindow' && currentWindowId !== null
+      ? mappedTabs.filter((t) => t.windowId === currentWindowId)
+      : mappedTabs;
+
+  const orderedTabs = sortTabsByMru(scopedTabs, reconciledMru);
+
+  const scopedWindowIds = new Set(orderedTabs.map((t) => t.windowId));
+  const groups: TabGroupInfo[] = rawGroups
+    .filter((g) => scopedWindowIds.has(g.windowId) || settings.tabScope === 'allWindows')
+    .map((g) => ({
+      id: g.id,
+      windowId: g.windowId,
+      title: g.title ?? '',
+      color: g.color,
+      collapsed: Boolean(g.collapsed),
+    }));
+
+  const isRestrictedFallback = activeTabInCurrent
+    ? isRestrictedUrl(activeTabInCurrent.url || activeTabInCurrent.pendingUrl)
+    : false;
+
+  return {
+    tabs: orderedTabs,
+    groups,
+    windows,
+    activeTabId,
+    currentWindowId,
+    shortcut,
+    settings,
+    isRestrictedFallback,
+  };
+}
+
+async function openFallbackWindow(): Promise<void> {
+  if (fallbackWindowId !== null) {
+    try {
+      await chrome.windows.update(fallbackWindowId, { focused: true });
+      return;
+    } catch {
+      fallbackWindowId = null;
+    }
+  }
+
+  let left: number | undefined;
+  let top: number | undefined;
+  const width = 560;
+  const height = 580;
+
+  try {
+    const current = await chrome.windows.getLastFocused();
+    if (
+      typeof current.left === 'number' &&
+      typeof current.top === 'number' &&
+      typeof current.width === 'number' &&
+      typeof current.height === 'number'
+    ) {
+      left = Math.round(current.left + (current.width - width) / 2);
+      top = Math.round(current.top + Math.max(40, (current.height - height) / 2));
+    }
+  } catch {
+    // Ignore positioning errors
+  }
+
+  const created = await chrome.windows.create({
+    url: chrome.runtime.getURL('popup.html?mode=window'),
+    type: 'popup',
+    width,
+    height,
+    left,
+    top,
+    focused: true,
+  });
+  fallbackWindowId = created?.id ?? null;
+}
+
+async function openFallbackPopup(): Promise<void> {
+  try {
+    if (typeof chrome.action?.openPopup === 'function') {
+      await chrome.action.openPopup();
+      return;
+    }
+  } catch {
+    // openPopup may throw in certain Chrome states (e.g. non-active window or older builds)
+  }
+  await openFallbackWindow();
+}
+
+async function sendOverlayMessageWithTimeout(
+  tabId: number,
+  message: ContentMessage,
+  timeoutMs = 180,
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(false);
+      }
+    }, timeoutMs);
+
+    chrome.tabs.sendMessage(tabId, message, (response) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (chrome.runtime.lastError) {
+        resolve(false);
+        return;
+      }
+      resolve(Boolean(response?.ok));
+    });
+  });
+}
+
+async function handleToggleCommand(): Promise<void> {
+  const settings = await readSettings();
+  if (settings.presentationMode === 'popup') {
+    await openFallbackPopup();
+    return;
+  }
+
+  const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!activeTab || typeof activeTab.id !== 'number') {
+    await openFallbackPopup();
+    return;
+  }
+
+  const url = activeTab.url || activeTab.pendingUrl;
+  if (isRestrictedUrl(url)) {
+    await openFallbackPopup();
+    return;
+  }
+
+  const shortcut = await getActiveShortcut();
+  const payload: ContentMessage = {
+    type: 'OPEN_OR_STEP_OVERLAY',
+    triggerMode: settings.triggerMode,
+    shortcut: shortcut || DEFAULT_SHORTCUT,
+  };
+
+  const delivered = await sendOverlayMessageWithTimeout(activeTab.id, payload);
+  if (!delivered) {
+    await openFallbackPopup();
+  }
+}
+
+async function executeGroupByDomain(
+  targetWindowId?: number,
+  targetDomainKey?: string,
+): Promise<DomainAutoGroupResult> {
+  const snapshot = await buildSnapshot(targetWindowId);
+  const effectiveWindowId =
+    targetWindowId ??
+    (snapshot.settings.tabScope === 'currentWindow' && snapshot.currentWindowId !== null
+      ? snapshot.currentWindowId
+      : undefined);
+
+  const plans = planDomainAutoGroup(snapshot.tabs, snapshot.groups, {
+    granularity: snapshot.settings.domainGranularity,
+    minTabsToGroup: snapshot.settings.minTabsToGroup,
+    skipGrouped: snapshot.settings.skipGrouped,
+    skipPinned: snapshot.settings.skipPinned,
+    targetWindowId: effectiveWindowId,
+    targetDomainKey,
+  });
+
+  let groupedTabCount = 0;
+  for (const plan of plans) {
+    if (plan.tabIds.length === 0) continue;
+    if (plan.existingGroupId !== null) {
+      await chrome.tabs.group({
+        groupId: plan.existingGroupId,
+        tabIds: plan.tabIds as [number, ...number[]],
+      });
+    } else {
+      const groupId = await chrome.tabs.group({
+        createProperties: { windowId: plan.windowId },
+        tabIds: plan.tabIds as [number, ...number[]],
+      });
+      await chrome.tabGroups.update(groupId, {
+        title: plan.title,
+        color: plan.color,
+      });
+    }
+    groupedTabCount += plan.tabIds.length;
+  }
+
+  return { groupedTabCount, groupCount: plans.length };
+}
+
+async function handleMessage(message: RuntimeMessage): Promise<unknown> {
+  switch (message.type) {
+    case 'GET_SNAPSHOT':
+      return buildSnapshot(message.overrideWindowId);
+
+    case 'ACTIVATE_TAB': {
+      await chrome.windows.update(message.windowId, { focused: true });
+      await chrome.tabs.update(message.tabId, { active: true });
+      const current = await ensureMruLoaded();
+      await persistMru(recordTabActivation(current, message.tabId));
+      return true;
+    }
+
+    case 'CLOSE_TABS': {
+      if (message.tabIds.length > 0) {
+        await chrome.tabs.remove(message.tabIds);
+      }
+      return buildSnapshot();
+    }
+
+    case 'TOGGLE_MUTE': {
+      await chrome.tabs.update(message.tabId, { muted: message.muted });
+      return buildSnapshot();
+    }
+
+    case 'TOGGLE_PIN': {
+      await chrome.tabs.update(message.tabId, { pinned: message.pinned });
+      return buildSnapshot();
+    }
+
+    case 'GROUP_BY_DOMAIN': {
+      const result = await executeGroupByDomain(message.targetWindowId, message.targetDomainKey);
+      const snapshot = await buildSnapshot(message.targetWindowId);
+      return { ...result, snapshot };
+    }
+
+    case 'MOVE_TAB_TO_GROUP': {
+      if (message.groupId === null) {
+        await chrome.tabs.ungroup(message.tabId);
+      } else {
+        await chrome.tabs.group({ groupId: message.groupId, tabIds: [message.tabId] });
+      }
+      return buildSnapshot();
+    }
+
+    case 'CREATE_TAB_GROUP': {
+      if (message.tabIds.length === 0) return buildSnapshot();
+      const firstTabId = message.tabIds[0];
+      if (firstTabId === undefined) return buildSnapshot();
+      const firstTab = await chrome.tabs.get(firstTabId);
+      const groupId = await chrome.tabs.group({
+        createProperties: { windowId: firstTab.windowId },
+        tabIds: message.tabIds as [number, ...number[]],
+      });
+      const title = message.title.trim();
+      await chrome.tabGroups.update(groupId, {
+        title,
+        color: message.color ?? pickStableGroupColor(title || String(groupId)),
+      });
+      return buildSnapshot();
+    }
+
+    case 'TOGGLE_GROUP_COLLAPSE': {
+      await chrome.tabGroups.update(message.groupId, { collapsed: message.collapsed });
+      return buildSnapshot();
+    }
+
+    case 'CLOSE_GROUP': {
+      const tabsInGroup = await chrome.tabs.query({ groupId: message.groupId });
+      const ids = tabsInGroup
+        .map((t) => t.id)
+        .filter((id): id is number => typeof id === 'number');
+      if (ids.length > 0) {
+        await chrome.tabs.remove(ids);
+      }
+      return { closedCount: ids.length, snapshot: await buildSnapshot() };
+    }
+
+    case 'GET_SETTINGS':
+      return readSettings();
+
+    case 'SAVE_SETTINGS': {
+      const current = await readSettings();
+      return writeSettings({ ...current, ...message.patch });
+    }
+
+    case 'RESET_SETTINGS':
+      return writeSettings({ ...DEFAULT_SETTINGS });
+
+    case 'GET_SHORTCUT':
+      return getActiveShortcut();
+
+    case 'OPEN_SHORTCUTS_PAGE': {
+      await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+      return true;
+    }
+
+    case 'OPEN_OPTIONS_PAGE': {
+      await chrome.runtime.openOptionsPage();
+      return true;
+    }
+
+    case 'CLOSE_FALLBACK_WINDOW': {
+      if (fallbackWindowId !== null) {
+        const winId = fallbackWindowId;
+        fallbackWindowId = null;
+        try {
+          await chrome.windows.remove(winId);
+        } catch {
+          // Already closed
+        }
+      }
+      return true;
+    }
+  }
+}
+
+export default defineBackground(() => {
+  void ensureMruLoaded();
+
+  chrome.tabs.onActivated.addListener(({ tabId }) => {
+    void (async () => {
+      const current = await ensureMruLoaded();
+      await persistMru(recordTabActivation(current, tabId));
+    })();
+  });
+
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    void (async () => {
+      const current = await ensureMruLoaded();
+      await persistMru(removeTabFromMru(current, tabId));
+    })();
+  });
+
+  chrome.windows.onRemoved.addListener((windowId) => {
+    if (windowId === fallbackWindowId) {
+      fallbackWindowId = null;
+    }
+  });
+
+  chrome.windows.onFocusChanged.addListener((windowId) => {
+    if (windowId === chrome.windows.WINDOW_ID_NONE || windowId === fallbackWindowId) return;
+    void (async () => {
+      try {
+        const [activeTab] = await chrome.tabs.query({ active: true, windowId });
+        if (activeTab && typeof activeTab.id === 'number') {
+          const current = await ensureMruLoaded();
+          await persistMru(recordTabActivation(current, activeTab.id));
+        }
+      } catch {
+        // Ignore transient window lookup errors
+      }
+    })();
+  });
+
+  chrome.commands.onCommand.addListener((command) => {
+    if (command === COMMAND_TOGGLE_SWITCHER) {
+      void handleToggleCommand();
+    }
+  });
+
+  chrome.runtime.onMessage.addListener((rawMessage: RuntimeMessage, _sender, sendResponse) => {
+    if (!rawMessage || typeof rawMessage.type !== 'string') return false;
+    void (async () => {
+      try {
+        const data = await handleMessage(rawMessage);
+        const ok: RuntimeResponse = { ok: true, data };
+        sendResponse(ok);
+      } catch (err) {
+        const fail: RuntimeResponse = {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+        sendResponse(fail);
+      }
+    })();
+    return true;
+  });
+});

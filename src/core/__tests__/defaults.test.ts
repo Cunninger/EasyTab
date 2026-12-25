@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS, mergeSettings } from '../defaults';
+
+describe('defaults / mergeSettings', () => {
+  it('returns default settings when input is missing', () => {
+    expect(mergeSettings(undefined)).toEqual(DEFAULT_SETTINGS);
+    expect(mergeSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(mergeSettings({})).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('merges valid overrides and discards invalid values', () => {
+    const merged = mergeSettings({
+      presentationMode: 'popup',
+      triggerMode: 'invalid' as unknown as 'toggle',
+      defaultViewMode: 'domain',
+      domainGranularity: 'hostname',
+      minTabsToGroup: 4,
+      skipGrouped: false,
+      showSearchBar: false,
+    });
+    expect(merged.presentationMode).toBe('popup');
+    expect(merged.triggerMode).toBe(DEFAULT_SETTINGS.triggerMode);
+    expect(merged.defaultViewMode).toBe('domain');
+    expect(merged.domainGranularity).toBe('hostname');
+    expect(merged.minTabsToGroup).toBe(4);
+    expect(merged.skipGrouped).toBe(false);
+    expect(merged.showSearchBar).toBe(false);
+    expect(merged.skipPinned).toBe(DEFAULT_SETTINGS.skipPinned);
+  });
+
+  it('clamps minTabsToGroup to [1, 20]', () => {
+    expect(mergeSettings({ minTabsToGroup: 0 }).minTabsToGroup).toBe(1);
+    expect(mergeSettings({ minTabsToGroup: -5 }).minTabsToGroup).toBe(1);
+    expect(mergeSettings({ minTabsToGroup: 99 }).minTabsToGroup).toBe(20);
+    expect(mergeSettings({ minTabsToGroup: 2.7 }).minTabsToGroup).toBe(3);
+    expect(mergeSettings({ minTabsToGroup: Number.NaN }).minTabsToGroup).toBe(
+      DEFAULT_SETTINGS.minTabsToGroup,
+    );
+  });
+});

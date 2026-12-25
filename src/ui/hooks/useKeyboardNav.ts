@@ -1,0 +1,232 @@
+import { useEffect } from 'preact/hooks';
+import type { HostMode, TriggerMode } from '../../core/types';
+
+interface ParsedShortcut {
+  alt: boolean;
+  ctrl: boolean;
+  meta: boolean;
+  shift: boolean;
+  key: string; // normalized lowercase key
+}
+
+export function parseShortcutString(shortcut: string): ParsedShortcut {
+  const parts = shortcut
+    .split('+')
+    .map((p) => p.trim().toLowerCase())
+    .filter(Boolean);
+  const parsed: ParsedShortcut = { alt: false, ctrl: false, meta: false, shift: false, key: '' };
+  for (const part of parts) {
+    if (part === 'alt' || part === 'option') parsed.alt = true;
+    else if (part === 'ctrl' || part === 'control') parsed.ctrl = true;
+    else if (part === 'command' || part === 'macctrl' || part === 'meta' || part === 'cmd') {
+      parsed.meta = true;
+    } else if (part === 'shift') parsed.shift = true;
+    else parsed.key = part;
+  }
+  return parsed;
+}
+
+function isPrimaryModifierKey(e: KeyboardEvent, parsed: ParsedShortcut): boolean {
+  if (parsed.alt && e.key === 'Alt') return true;
+  if (parsed.ctrl && e.key === 'Control') return true;
+  if (parsed.meta && (e.key === 'Meta' || e.key === 'OS')) return true;
+  return false;
+}
+
+function matchesTriggerKey(e: KeyboardEvent, parsed: ParsedShortcut): boolean {
+  if (!parsed.key) return false;
+  const key = e.key.toLowerCase();
+  const code = e.code.toLowerCase();
+  const keyMatches = key === parsed.key || code === `key${parsed.key}` || code === parsed.key;
+  if (!keyMatches) return false;
+  return (
+    e.altKey === parsed.alt &&
+    e.ctrlKey === parsed.ctrl &&
+    e.metaKey === parsed.meta
+  );
+}
+
+interface UseKeyboardNavOptions {
+  enabled: boolean;
+  paused: boolean; // e.g. when inline group menu is open
+  hostMode: HostMode;
+  triggerMode: TriggerMode;
+  shortcut: string;
+  itemCount: number;
+  searchFocused: boolean;
+  onMove: (delta: number) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+  onQuickJump: (numberOneBased: number) => void;
+  onCloseSelected: () => void;
+  onToggleMuteSelected: () => void;
+  onTogglePinSelected: () => void;
+  onOpenGroupMenu: () => void;
+  onCycleView: (delta: number) => void;
+  onAutoGroupDomains: () => void;
+}
+
+export function useKeyboardNav({
+  enabled,
+  paused,
+  hostMode,
+  triggerMode,
+  shortcut,
+  itemCount,
+  searchFocused,
+  onMove,
+  onConfirm,
+  onCancel,
+  onQuickJump,
+  onCloseSelected,
+  onToggleMuteSelected,
+  onTogglePinSelected,
+  onOpenGroupMenu,
+  onCycleView,
+  onAutoGroupDomains,
+}: UseKeyboardNavOptions): void {
+  const effectiveHoldRelease = hostMode === 'overlay' && triggerMode === 'hold-release';
+
+  useEffect(() => {
+    if (!enabled) return;
+    const parsed = parseShortcutString(shortcut || 'Alt+Q');
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (paused) return;
+
+      // In overlay mode, stop propagation so host page shortcuts never trigger
+      if (hostMode === 'overlay') {
+        e.stopPropagation();
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancel();
+        return;
+      }
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (itemCount > 0) onMove(1);
+        return;
+      }
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (itemCount > 0) onMove(-1);
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        if (itemCount > 0) onMove(e.shiftKey ? -1 : 1);
+        return;
+      }
+
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        onConfirm();
+        return;
+      }
+
+      // Repeated trigger shortcut steps through list
+      if (matchesTriggerKey(e, parsed)) {
+        e.preventDefault();
+        if (itemCount > 0) onMove(e.shiftKey ? -1 : 1);
+        return;
+      }
+
+      // Quick jump 1-9: Alt+1..9 always works; bare 1..9 works when search input isn't focused
+      if (/^[1-9]$/.test(e.key)) {
+        const num = Number(e.key);
+        if (e.altKey || (!searchFocused && !e.metaKey && !e.ctrlKey)) {
+          e.preventDefault();
+          onQuickJump(num);
+          return;
+        }
+      }
+
+      // Switch grouping view via Left/Right when not editing search input
+      if (!searchFocused && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        onCycleView(e.key === 'ArrowRight' ? 1 : -1);
+        return;
+      }
+
+      // Action shortcuts (Alt-prefixed or Delete when search not focused)
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'w') {
+          e.preventDefault();
+          onCloseSelected();
+          return;
+        }
+        if (k === 'm') {
+          e.preventDefault();
+          onToggleMuteSelected();
+          return;
+        }
+        if (k === 'p') {
+          e.preventDefault();
+          onTogglePinSelected();
+          return;
+        }
+        if (k === 'g') {
+          e.preventDefault();
+          if (e.shiftKey) onAutoGroupDomains();
+          else onOpenGroupMenu();
+          return;
+        }
+        if (k === 'd') {
+          e.preventDefault();
+          onAutoGroupDomains();
+          return;
+        }
+      }
+
+      if (!searchFocused && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault();
+        onCloseSelected();
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (!effectiveHoldRelease || paused) return;
+      if (hostMode === 'overlay') {
+        e.stopPropagation();
+      }
+      if (isPrimaryModifierKey(e, parsed)) {
+        e.preventDefault();
+        if (itemCount > 0) onConfirm();
+        else onCancel();
+      }
+    };
+
+    const target: EventTarget = hostMode === 'overlay' ? window : document;
+    target.addEventListener('keydown', handleKeyDown as EventListener, true);
+    target.addEventListener('keyup', handleKeyUp as EventListener, true);
+
+    return () => {
+      target.removeEventListener('keydown', handleKeyDown as EventListener, true);
+      target.removeEventListener('keyup', handleKeyUp as EventListener, true);
+    };
+  }, [
+    enabled,
+    paused,
+    hostMode,
+    effectiveHoldRelease,
+    shortcut,
+    itemCount,
+    searchFocused,
+    onMove,
+    onConfirm,
+    onCancel,
+    onQuickJump,
+    onCloseSelected,
+    onToggleMuteSelected,
+    onTogglePinSelected,
+    onOpenGroupMenu,
+    onCycleView,
+    onAutoGroupDomains,
+  ]);
+}
