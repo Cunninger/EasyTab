@@ -77,7 +77,7 @@ export function computePeekWindowBounds(
   originWindow: WindowRectInput | null | undefined,
   options: PeekBoundsOptions,
 ): PeekWindowBounds {
-  const dock = options.dock ?? 'left';
+  const dock = options.dock ?? 'center';
 
   if (dock === 'remember' && options.savedBounds) {
     return {
@@ -131,12 +131,20 @@ export function computePeekWindowBounds(
     typeof originWindow.left === 'number' &&
     typeof originWindow.top === 'number'
   ) {
-    if (dock === 'right' && typeof originWindow.width === 'number') {
+    if (
+      dock === 'center' &&
+      typeof originWindow.width === 'number' &&
+      typeof originWindow.height === 'number'
+    ) {
+      left = Math.round(originWindow.left + (originWindow.width - width) / 2);
+      top = Math.round(originWindow.top + Math.max(48, (originWindow.height - height) / 2));
+    } else if (dock === 'right' && typeof originWindow.width === 'number') {
       left = Math.round(originWindow.left + originWindow.width - width - 24);
+      top = Math.round(originWindow.top + 84);
     } else {
       left = Math.round(originWindow.left + 24);
+      top = Math.round(originWindow.top + 84);
     }
-    top = Math.round(originWindow.top + 84);
   }
 
   return { width, height, left, top };
@@ -158,7 +166,8 @@ export function buildRestoreTargets(
   return targets;
 }
 
-export function getOverlayDockAlignment(dock: PeekDockMode): 'flex-start' | 'flex-end' {
+export function getOverlayDockAlignment(dock: PeekDockMode): 'center' | 'flex-start' | 'flex-end' {
+  if (dock === 'center') return 'center';
   return dock === 'right' ? 'flex-end' : 'flex-start';
 }
 

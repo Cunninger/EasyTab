@@ -807,13 +807,15 @@ export function SwitcherApp({
       : settings.panelSize === 'wide'
         ? 'min(760px, calc(100vh - 48px))'
         : 'min(640px, calc(100vh - 56px))';
-  const overlayWidth = isOverlayPeek
-    ? computePeekOverlayWidth(isGroupedView, groupLayout, settings.panelSize)
-    : computeOverlayWidth(isGroupedView, groupLayout, settings.panelSize);
+  const isCenteredOverlayPeek = isOverlayPeek && settings.peekDock === 'center';
+  const overlayWidth =
+    isOverlayPeek && !isCenteredOverlayPeek
+      ? computePeekOverlayWidth(isGroupedView, groupLayout, settings.panelSize)
+      : computeOverlayWidth(isGroupedView, groupLayout, settings.panelSize);
   const sidebarWidthPx =
     hostMode === 'popup'
       ? Math.min(settings.sidebarWidth, 190)
-      : peekMode
+      : peekMode && !isCenteredOverlayPeek
         ? Math.min(settings.sidebarWidth, 200)
         : settings.sidebarWidth;
 
@@ -1014,7 +1016,7 @@ export function SwitcherApp({
           ? {
               width: overlayWidth,
               height: overlayHeight,
-              maxWidth: isOverlayPeek ? 'min(660px, 92vw)' : '94vw',
+              maxWidth: isOverlayPeek && !isCenteredOverlayPeek ? 'min(660px, 92vw)' : '94vw',
               maxHeight: 'calc(100vh - 48px)',
             }
           : undefined

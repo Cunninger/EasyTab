@@ -214,7 +214,7 @@ function OptionsApp() {
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [overlayStep, setOverlayStep] = useState(0);
   const [overlayPeek, setOverlayPeek] = useState(false);
-  const [overlayDock, setOverlayDock] = useState<PeekDockMode>('left');
+  const [overlayDock, setOverlayDock] = useState<PeekDockMode>('center');
   const [overlayRestoreState, setOverlayRestoreState] = useState<OverlayPeekState | undefined>(
     undefined,
   );
@@ -269,7 +269,7 @@ function OptionsApp() {
       if (message.type !== 'OPEN_OR_STEP_OVERLAY') return false;
       const nextPeek = Boolean(message.peekOverlay);
       setOverlayPeek(nextPeek);
-      setOverlayDock(message.dock ?? 'left');
+      setOverlayDock(message.dock ?? 'center');
       setOverlayRestoreState(message.restoreState);
       setOverlayInitialSnapshot(message.initialSnapshot);
       setOverlayOpen((prevOpen) => {
@@ -442,7 +442,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.9.0'}
+                  : '0.9.1'}
               </div>
             </div>
           </div>
@@ -882,6 +882,7 @@ function OptionsApp() {
                         value={settings.peekDock}
                         onChange={(v) => void update('peekDock', v)}
                         options={[
+                          { value: 'center', label: t('optPeekDockCenter') },
                           { value: 'left', label: t('optPeekDockLeft') },
                           { value: 'right', label: t('optPeekDockRight') },
                           { value: 'remember', label: t('optPeekDockRemember') },

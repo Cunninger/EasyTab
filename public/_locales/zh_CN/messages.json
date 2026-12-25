@@ -514,13 +514,16 @@
     "message": "浮窗停靠位置"
   },
   "optPeekDockDesc": {
-    "message": "选择面板默认贴左或贴右停靠；受限页独立浮窗选「记住位置」会自动保存上次拖拽的位置和大小。"
+    "message": "选择透明实时窥视面板居中或贴左/贴右停靠；受限页独立浮窗选「记住位置」会保存拖拽位置与大小。"
+  },
+  "optPeekDockCenter": {
+    "message": "居中"
   },
   "optPeekDockLeft": {
-    "message": "左侧停靠"
+    "message": "左侧"
   },
   "optPeekDockRight": {
-    "message": "右侧停靠"
+    "message": "右侧"
   },
   "optPeekDockRemember": {
     "message": "记住位置"

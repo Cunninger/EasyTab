@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   showQuickNumbers: true,
   previewMode: 'peek',
   previewTrigger: 'hover',
-  peekDock: 'left',
+  peekDock: 'center',
   peekDelay: 'balanced',
   peekOpacity: 'standard',
   peekAutoGhost: true,
@@ -77,7 +77,7 @@ const VALID_PANEL_SIZE: readonly PanelSizeMode[] = ['compact', 'standard', 'wide
 const VALID_DENSITY: readonly DensityMode[] = ['compact', 'comfortable'];
 const VALID_PREVIEW_MODE: readonly PreviewMode[] = ['off', 'peek'];
 const VALID_PREVIEW_TRIGGER: readonly PreviewTriggerMode[] = ['hover', 'hover-and-keyboard'];
-const VALID_PEEK_DOCK: readonly PeekDockMode[] = ['left', 'right', 'remember'];
+const VALID_PEEK_DOCK: readonly PeekDockMode[] = ['center', 'left', 'right', 'remember'];
 const VALID_PEEK_DELAY: readonly PeekDelayMode[] = ['fast', 'balanced', 'steady'];
 const VALID_PEEK_OPACITY: readonly PeekOpacityMode[] = ['standard', 'sheer', 'ultra'];
 

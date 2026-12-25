@@ -47,7 +47,7 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ sidebarHoverSwitch: false }).sidebarHoverSwitch).toBe(false);
     expect(DEFAULT_SETTINGS.previewMode).toBe('peek');
     expect(DEFAULT_SETTINGS.previewTrigger).toBe('hover');
-    expect(DEFAULT_SETTINGS.peekDock).toBe('left');
+    expect(DEFAULT_SETTINGS.peekDock).toBe('center');
     expect(DEFAULT_SETTINGS.peekDelay).toBe('balanced');
     expect(DEFAULT_SETTINGS.peekSkipDiscarded).toBe(true);
     expect(DEFAULT_SETTINGS.peekOpacity).toBe('standard');
@@ -67,9 +67,10 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ previewMode: 'invalid' as unknown as 'peek' }).previewMode).toBe(
       'peek',
     );
+    expect(mergeSettings({ peekDock: 'left' }).peekDock).toBe('left');
     expect(mergeSettings({ peekDock: 'right' }).peekDock).toBe('right');
     expect(mergeSettings({ peekDock: 'remember' }).peekDock).toBe('remember');
-    expect(mergeSettings({ peekDock: 'center' as unknown as 'left' }).peekDock).toBe('left');
+    expect(mergeSettings({ peekDock: 'top' as unknown as 'center' }).peekDock).toBe('center');
     expect(mergeSettings({ peekDelay: 'fast' }).peekDelay).toBe('fast');
     expect(mergeSettings({ peekDelay: 'steady' }).peekDelay).toBe('steady');
     expect(mergeSettings({ peekDelay: 'slow' as unknown as 'balanced' }).peekDelay).toBe(

@@ -10,7 +10,19 @@ import {
 } from '../peek';
 
 describe('peek helpers', () => {
-  it('computes docked bounds for left and right docking on wide screens', () => {
+  it('computes docked bounds for center, left, and right docking on wide screens', () => {
+    const centerBounds = computePeekWindowBounds(
+      { left: 100, top: 40, width: 1440, height: 900 },
+      { isGroupedView: true, groupLayout: 'sidebar', panelSize: 'standard', dock: 'center' },
+    );
+    // left: 100 + (1440 - 590) / 2 = 525, top: 40 + (900 - 580) / 2 = 200
+    expect(centerBounds).toEqual({
+      width: 590,
+      height: 580,
+      left: 525,
+      top: 200,
+    });
+
     const sidebarBounds = computePeekWindowBounds(
       { left: 100, top: 40, width: 1440, height: 900 },
       { isGroupedView: true, groupLayout: 'sidebar', panelSize: 'standard', dock: 'left' },
@@ -93,8 +105,8 @@ describe('peek helpers', () => {
     expect(bounds).toEqual({
       width: 585,
       height: 490,
-      left: 34,
-      top: 104,
+      left: 168,
+      top: 75,
     });
 
     const veryNarrow = computePeekWindowBounds(
@@ -135,6 +147,7 @@ describe('peek helpers', () => {
   });
 
   it('computes overlay dock alignment, compact HUD width, and pointer movement threshold', () => {
+    expect(getOverlayDockAlignment('center')).toBe('center');
     expect(getOverlayDockAlignment('left')).toBe('flex-start');
     expect(getOverlayDockAlignment('remember')).toBe('flex-start');
     expect(getOverlayDockAlignment('right')).toBe('flex-end');

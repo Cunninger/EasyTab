@@ -48,7 +48,7 @@ With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny
 - **Live Peek preview (frameless translucent follow-tab overlay)**
   - Enabled by default: pressing `⌥Q` on normal webpages opens a **frameless, truly translucent follow-tab overlay** that pre-mounts onto the hovered tab right before switching—your panel stays anchored while the real webpage swaps behind it (automatically falls back to the docked popup window on `chrome://` pages).
   - Features **3 transparency presets (Clear / Sheer / Ultra)** and **Auto-Ghost on hover** (enabled by default): stays crisp while browsing, fades gracefully when resting on a tab while keeping the selected row sharp, and snaps back as soon as you move.
-  - Also includes **Left / Right / Remember bounds** docking, **3 hover speeds (60 / 120 / 220ms)**, dynamic status bar with one-click **Restore**, and **Skip sleeping tabs**.
+  - Also includes **Center / Left / Right / Remember bounds** positioning, **3 hover speeds (60 / 120 / 220ms)**, dynamic status bar with one-click **Restore**, and **Skip sleeping tabs**.
 - **Full-tab Settings Workbench with Live Preview**
   macOS-inspired settings UI featuring a minimal sidebar, segmented controls, numeric steppers, beveled shortcut keycaps, and a **live interactive preview** with **6 accent colors**, **3 surface materials (Frosted / Crystal / Solid)**, **adjustable panel size & sidebar width**, **subdomain prefix highlighting**, and optional **URL path hints** to tell duplicate-titled tabs apart.
 - **Minimal permissions · 100% local · Bilingual**

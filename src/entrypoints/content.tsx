@@ -52,7 +52,7 @@ export default defineContentScript({
       container: null,
       cleanupListeners: null,
       peekOverlay: false,
-      dock: 'left',
+      dock: 'center',
       restoreState: undefined,
       initialSnapshot: undefined,
       mountKey: 0,
@@ -126,7 +126,7 @@ export default defineContentScript({
       message: Extract<ContentMessage, { type: 'OPEN_OR_STEP_OVERLAY' }>,
     ) => {
       const nextPeek = Boolean(message.peekOverlay);
-      const nextDock: PeekDockMode = message.dock ?? 'left';
+      const nextDock: PeekDockMode = message.dock ?? 'center';
 
       if (state.mounted && state.container) {
         if (message.restoreState) {

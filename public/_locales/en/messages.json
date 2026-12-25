@@ -514,7 +514,10 @@
     "message": "Window dock position"
   },
   "optPeekDockDesc": {
-    "message": "Dock the switcher on the left or right; on fallback popup windows, Remember saves your last dragged position and size."
+    "message": "Position the translucent Live Peek overlay at Center, Left, or Right; Remember saves dragged bounds on fallback popup windows."
+  },
+  "optPeekDockCenter": {
+    "message": "Center"
   },
   "optPeekDockLeft": {
     "message": "Left"
