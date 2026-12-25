@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { extractDomainKey, INTERNAL_DOMAIN_KEY, pickStableGroupColor } from '../domain';
+import {
+  extractDomainKey,
+  formatCompactUrlPath,
+  INTERNAL_DOMAIN_KEY,
+  pickStableGroupColor,
+  splitDomainDisplay,
+} from '../domain';
 
 describe('domain', () => {
   it('merges subdomains under eTLD+1 root domain', () => {
@@ -109,5 +115,35 @@ describe('domain', () => {
     const c1 = pickStableGroupColor('github.com');
     const c2 = pickStableGroupColor('GITHUB.COM');
     expect(c1).toBe(c2);
+  });
+
+  it('splits subdomain display into emphasized prefix and muted root suffix', () => {
+    expect(splitDomainDisplay('jaeger-docker.yukework.com')).toEqual({
+      primary: 'jaeger-docker',
+      secondary: '.yukework.com',
+    });
+    expect(splitDomainDisplay('docs.github.com')).toEqual({
+      primary: 'docs',
+      secondary: '.github.com',
+    });
+    expect(splitDomainDisplay('github.com')).toEqual({
+      primary: 'github.com',
+      secondary: '',
+    });
+    expect(splitDomainDisplay('127.0.0.1')).toEqual({
+      primary: '127.0.0.1',
+      secondary: '',
+    });
+  });
+
+  it('formats compact url paths for duplicate-titled tabs', () => {
+    expect(formatCompactUrlPath('https://github.com/')).toBe('');
+    expect(formatCompactUrlPath('https://op.yukework.com/service/list?env=prod')).toBe(
+      '/service/list?env=prod',
+    );
+    expect(formatCompactUrlPath('chrome://settings')).toBe('');
+    const longPath = formatCompactUrlPath(`https://example.com/${'a'.repeat(80)}`);
+    expect(longPath.endsWith('…')).toBe(true);
+    expect(longPath.length).toBe(42);
   });
 });

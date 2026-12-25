@@ -3,10 +3,13 @@ import { useCallback, useEffect, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS } from '../../core/defaults';
 import { t } from '../../core/i18n';
 import type {
+  AccentColorMode,
   DensityMode,
   DomainGranularity,
   EasyTabSettings,
+  GlassStyleMode,
   GroupLayoutMode,
+  PanelSizeMode,
   PresentationMode,
   TabScope,
   ThemeMode,
@@ -20,6 +23,15 @@ import '../../ui/styles.css';
 import './options.css';
 
 type NavSection = 'general' | 'grouping' | 'appearance';
+
+const ACCENT_SWATCHES: Array<{ value: AccentColorMode; hex: string }> = [
+  { value: 'blue', hex: '#2584ff' },
+  { value: 'indigo', hex: '#5e6ad2' },
+  { value: 'violet', hex: '#8b5cf6' },
+  { value: 'emerald', hex: '#10b981' },
+  { value: 'amber', hex: '#f59e0b' },
+  { value: 'rose', hex: '#f43f5e' },
+];
 
 function SegmentedControl<T extends string>({
   value,
@@ -55,12 +67,16 @@ function Stepper({
   value,
   min,
   max,
+  step = 1,
+  suffix = '',
   onChange,
   ariaLabel,
 }: {
   value: number;
   min: number;
   max: number;
+  step?: number;
+  suffix?: string;
   onChange: (next: number) => void;
   ariaLabel: string;
 }) {
@@ -70,17 +86,20 @@ function Stepper({
         type="button"
         class="opt-stepper-btn"
         disabled={value <= min}
-        onClick={() => onChange(Math.max(min, value - 1))}
+        onClick={() => onChange(Math.max(min, value - step))}
         aria-label="Decrease"
       >
         −
       </button>
-      <span class="opt-stepper-val">{value}</span>
+      <span class="opt-stepper-val" style={suffix ? { minWidth: '58px' } : undefined}>
+        {value}
+        {suffix}
+      </span>
       <button
         type="button"
         class="opt-stepper-btn"
         disabled={value >= max}
-        onClick={() => onChange(Math.min(max, value + 1))}
+        onClick={() => onChange(Math.min(max, value + step))}
         aria-label="Increase"
       >
         +
@@ -139,10 +158,14 @@ function SettingRow({
 }
 
 function KeycapShortcut({ shortcut }: { shortcut: string }) {
-  // Split Chrome macOS glyphs (e.g. "⌥Q") or "+"-separated tokens (e.g. "Alt+Q")
   const tokens: string[] = [];
   if (shortcut.includes('+')) {
-    tokens.push(...shortcut.split('+').map((p) => p.trim()).filter(Boolean));
+    tokens.push(
+      ...shortcut
+        .split('+')
+        .map((p) => p.trim())
+        .filter(Boolean),
+    );
   } else {
     for (const ch of shortcut) {
       if (ch === '⌥' || ch === '⌃' || ch === '⌘' || ch === '⇧') {
@@ -261,26 +284,21 @@ function OptionsApp() {
         : t('optionsSectionAppearance');
 
   return (
-    <div class="opt-shell" data-theme={resolvedTheme}>
+    <div class="opt-shell" data-theme={resolvedTheme} data-accent={settings.accentColor}>
       {/* Left Sidebar */}
       <aside class="opt-sidebar">
         <div class="flex flex-col gap-[20px]">
           <div class="flex items-center gap-[10px] px-[6px]">
-            <img
-              src="/icon/48.png"
-              alt="EasyTab"
-              width={32}
-              height={32}
-              class="rounded-[8px]"
-            />
+            <img src="/icon/48.png" alt="EasyTab" width={32} height={32} class="rounded-[8px]" />
             <div class="min-w-0">
               <div class="text-[14px] font-semibold text-[var(--opt-ink)] leading-tight">
                 EasyTab
               </div>
               <div class="text-[11px] text-[var(--opt-faint)] leading-tight mt-[2px]">
-                v{typeof chrome !== 'undefined' && chrome.runtime?.getManifest
+                v
+                {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.2.0'}
+                  : '0.3.0'}
               </div>
             </div>
           </div>
@@ -302,9 +320,7 @@ function OptionsApp() {
         </div>
 
         <div class="opt-sidebar-footer flex flex-col gap-[8px] pt-[12px] border-t border-[var(--opt-border)]">
-          <span class="px-[8px] text-[11px] text-[var(--opt-faint)]">
-            {t('optResetDoneHint')}
-          </span>
+          <span class="px-[8px] text-[11px] text-[var(--opt-faint)]">{t('optResetDoneHint')}</span>
           <button type="button" class="opt-btn-quiet text-left" onClick={() => void handleReset()}>
             {t('optResetDefaults')}
           </button>
@@ -438,6 +454,17 @@ function OptionsApp() {
               </SettingRow>
 
               <SettingRow
+                label={t('optHighlightSubdomain')}
+                description={t('optHighlightSubdomainDesc')}
+              >
+                <Toggle
+                  checked={settings.highlightSubdomainPrefix}
+                  onChange={(v) => void update('highlightSubdomainPrefix', v)}
+                  label={t('optHighlightSubdomain')}
+                />
+              </SettingRow>
+
+              <SettingRow
                 label={t('optMinTabsToGroup')}
                 description={t('optMinTabsToGroupDesc')}
               >
@@ -470,64 +497,138 @@ function OptionsApp() {
 
           {/* Appearance & Badges */}
           {activeNav === 'appearance' && (
-            <section class="opt-group">
-              <SettingRow label={t('optTheme')}>
-                <SegmentedControl<ThemeMode>
-                  ariaLabel={t('optTheme')}
-                  value={settings.theme}
-                  onChange={(v) => void update('theme', v)}
-                  options={[
-                    { value: 'system', label: t('optThemeSystem') },
-                    { value: 'light', label: t('optThemeLight') },
-                    { value: 'dark', label: t('optThemeDark') },
-                  ]}
-                />
-              </SettingRow>
+            <>
+              <section class="opt-group">
+                <SettingRow label={t('optTheme')}>
+                  <SegmentedControl<ThemeMode>
+                    ariaLabel={t('optTheme')}
+                    value={settings.theme}
+                    onChange={(v) => void update('theme', v)}
+                    options={[
+                      { value: 'system', label: t('optThemeSystem') },
+                      { value: 'light', label: t('optThemeLight') },
+                      { value: 'dark', label: t('optThemeDark') },
+                    ]}
+                  />
+                </SettingRow>
 
-              <SettingRow label={t('optDensity')}>
-                <SegmentedControl<DensityMode>
-                  ariaLabel={t('optDensity')}
-                  value={settings.density}
-                  onChange={(v) => void update('density', v)}
-                  options={[
-                    { value: 'compact', label: t('optDensityCompact') },
-                    { value: 'comfortable', label: t('optDensityComfortable') },
-                  ]}
-                />
-              </SettingRow>
+                <SettingRow label={t('optAccentColor')}>
+                  <div class="flex items-center gap-[9px]" role="radiogroup" aria-label={t('optAccentColor')}>
+                    {ACCENT_SWATCHES.map((swatch) => (
+                      <button
+                        key={swatch.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={settings.accentColor === swatch.value}
+                        aria-label={swatch.value}
+                        data-active={settings.accentColor === swatch.value ? 'true' : 'false'}
+                        class="opt-swatch"
+                        style={{
+                          backgroundColor: swatch.hex,
+                          ['--swatch-color' as string]: swatch.hex,
+                        }}
+                        onClick={() => void update('accentColor', swatch.value)}
+                      />
+                    ))}
+                  </div>
+                </SettingRow>
 
-              <SettingRow label={t('optShowSearchBar')} description={t('optShowSearchBarDesc')}>
-                <Toggle
-                  checked={settings.showSearchBar}
-                  onChange={(v) => void update('showSearchBar', v)}
-                  label={t('optShowSearchBar')}
-                />
-              </SettingRow>
+                <SettingRow label={t('optGlassStyle')} description={t('optGlassStyleDesc')}>
+                  <SegmentedControl<GlassStyleMode>
+                    ariaLabel={t('optGlassStyle')}
+                    value={settings.glassStyle}
+                    onChange={(v) => void update('glassStyle', v)}
+                    options={[
+                      { value: 'frosted', label: t('optGlassFrosted') },
+                      { value: 'crystal', label: t('optGlassCrystal') },
+                      { value: 'solid', label: t('optGlassSolid') },
+                    ]}
+                  />
+                </SettingRow>
 
-              <SettingRow label={t('optShowWindowBadge')}>
-                <Toggle
-                  checked={settings.showWindowBadge}
-                  onChange={(v) => void update('showWindowBadge', v)}
-                  label={t('optShowWindowBadge')}
-                />
-              </SettingRow>
+                <SettingRow label={t('optPanelSize')} description={t('optPanelSizeDesc')}>
+                  <SegmentedControl<PanelSizeMode>
+                    ariaLabel={t('optPanelSize')}
+                    value={settings.panelSize}
+                    onChange={(v) => void update('panelSize', v)}
+                    options={[
+                      { value: 'compact', label: t('optSizeCompact') },
+                      { value: 'standard', label: t('optSizeStandard') },
+                      { value: 'wide', label: t('optSizeWide') },
+                    ]}
+                  />
+                </SettingRow>
 
-              <SettingRow label={t('optShowGroupBadge')}>
-                <Toggle
-                  checked={settings.showGroupBadge}
-                  onChange={(v) => void update('showGroupBadge', v)}
-                  label={t('optShowGroupBadge')}
-                />
-              </SettingRow>
+                <SettingRow label={t('optSidebarWidth')} description={t('optSidebarWidthDesc')}>
+                  <Stepper
+                    ariaLabel={t('optSidebarWidth')}
+                    value={settings.sidebarWidth}
+                    min={180}
+                    max={320}
+                    step={20}
+                    suffix="px"
+                    onChange={(v) => void update('sidebarWidth', v)}
+                  />
+                </SettingRow>
 
-              <SettingRow label={t('optShowQuickNumbers')}>
-                <Toggle
-                  checked={settings.showQuickNumbers}
-                  onChange={(v) => void update('showQuickNumbers', v)}
-                  label={t('optShowQuickNumbers')}
-                />
-              </SettingRow>
-            </section>
+                <SettingRow label={t('optDensity')}>
+                  <SegmentedControl<DensityMode>
+                    ariaLabel={t('optDensity')}
+                    value={settings.density}
+                    onChange={(v) => void update('density', v)}
+                    options={[
+                      { value: 'compact', label: t('optDensityCompact') },
+                      { value: 'comfortable', label: t('optDensityComfortable') },
+                    ]}
+                  />
+                </SettingRow>
+              </section>
+
+              <section class="opt-group">
+                <SettingRow label={t('optShowSearchBar')} description={t('optShowSearchBarDesc')}>
+                  <Toggle
+                    checked={settings.showSearchBar}
+                    onChange={(v) => void update('showSearchBar', v)}
+                    label={t('optShowSearchBar')}
+                  />
+                </SettingRow>
+
+                <SettingRow
+                  label={t('optShowUrlSubtitle')}
+                  description={t('optShowUrlSubtitleDesc')}
+                >
+                  <Toggle
+                    checked={settings.showUrlSubtitle}
+                    onChange={(v) => void update('showUrlSubtitle', v)}
+                    label={t('optShowUrlSubtitle')}
+                  />
+                </SettingRow>
+
+                <SettingRow label={t('optShowWindowBadge')}>
+                  <Toggle
+                    checked={settings.showWindowBadge}
+                    onChange={(v) => void update('showWindowBadge', v)}
+                    label={t('optShowWindowBadge')}
+                  />
+                </SettingRow>
+
+                <SettingRow label={t('optShowGroupBadge')}>
+                  <Toggle
+                    checked={settings.showGroupBadge}
+                    onChange={(v) => void update('showGroupBadge', v)}
+                    label={t('optShowGroupBadge')}
+                  />
+                </SettingRow>
+
+                <SettingRow label={t('optShowQuickNumbers')}>
+                  <Toggle
+                    checked={settings.showQuickNumbers}
+                    onChange={(v) => void update('showQuickNumbers', v)}
+                    label={t('optShowQuickNumbers')}
+                  />
+                </SettingRow>
+              </section>
+            </>
           )}
         </div>
       </main>

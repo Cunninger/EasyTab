@@ -46,7 +46,7 @@ With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny
   - Choose between **Toggle & Filter** or **Hold & Release (AltTab feel)**.
   - **On-demand script injection** works immediately on already-open tabs without reloading; automatically falls back to a toolbar popup or compact standalone window on `chrome://` and Web Store pages.
 - **Full-tab Settings Workbench with Live Preview**
-  macOS-inspired settings UI featuring a minimal sidebar, segmented controls, numeric steppers, beveled shortcut keycaps, and a **live interactive preview** that updates instantly as you tweak theme, density, default view, layout, or badges.
+  macOS-inspired settings UI featuring a minimal sidebar, segmented controls, numeric steppers, beveled shortcut keycaps, and a **live interactive preview** with **6 accent colors**, **3 surface materials (Frosted / Crystal / Solid)**, **adjustable panel size & sidebar width**, **subdomain prefix highlighting**, and optional **URL path hints** to tell duplicate-titled tabs apart.
 - **Minimal permissions · 100% local · Bilingual**
   Uses only `tabs`, `tabGroups`, `storage`, and `scripting` with zero telemetry or remote calls. Full English & Simplified Chinese (`_locales`) support with `chrome.storage.sync` settings sync.
 
@@ -59,7 +59,7 @@ Click the **layout toggle icon** in the top-right bar of any grouped view (or ch
 | Layout | Style | Overlay Width | Best For |
 | --- | --- | --- | --- |
 | **Color Cards** *(default)* | Translucent cards with `3px` left accent bars & real site favicons | `580px` | Keeping classic vertical AltTab speed with sharp visual separation |
-| **Sidebar** | Left group directory rail + right tab list | `740px` | 40+ tabs with many distinct domains or groups |
+| **Sidebar** | Adjustable left group rail (`180–320px`) + right tab list | `840px` *(standard)* | 40+ tabs with long subdomains or many groups |
 | **Grid** | 2-column Bento card wall with `3px` top accent bars | `840px` | Wide screens & seeing every group at once |
 | **Top Pills** | Scrollable colored pill strip + cards below | `580px` | Fast one-click filtering by group |
 
@@ -115,7 +115,7 @@ Then load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
 ```bash
 npm install        # Install dependencies
 npm run dev        # Start dev server with HMR
-npm test           # Run Vitest unit tests (37 tests)
+npm test           # Run Vitest unit tests (39 tests)
 npm run typecheck  # Run strict TypeScript check
 npm run build      # Build production MV3 bundle (.output/chrome-mv3/)
 npm run zip        # Package release ZIP (.output/)

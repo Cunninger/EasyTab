@@ -100,3 +100,46 @@ export function pickStableGroupColor(seed: string): ChromeGroupColor {
   const index = (hash >>> 0) % AUTO_GROUP_PALETTE.length;
   return AUTO_GROUP_PALETTE[index] ?? 'blue';
 }
+
+export interface DomainDisplayParts {
+  primary: string;
+  secondary: string;
+}
+
+export function splitDomainDisplay(domainKey: string): DomainDisplayParts {
+  const trimmed = domainKey.trim();
+  if (!trimmed || trimmed === INTERNAL_DOMAIN_KEY) {
+    return { primary: trimmed, secondary: '' };
+  }
+
+  const parsed = parse(trimmed, { allowPrivateDomains: true });
+  if (parsed.domain && parsed.subdomain) {
+    return {
+      primary: parsed.subdomain,
+      secondary: `.${parsed.domain}`,
+    };
+  }
+
+  return { primary: trimmed, secondary: '' };
+}
+
+export function formatCompactUrlPath(rawUrl: string, maxLength = 42): string {
+  if (!rawUrl) return '';
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return '';
+  }
+  const combined = `${parsed.pathname}${parsed.search}`;
+  if (!combined || combined === '/') {
+    return '';
+  }
+  if (combined.length > maxLength) {
+    return `${combined.slice(0, maxLength - 1)}…`;
+  }
+  return combined;
+}

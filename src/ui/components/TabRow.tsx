@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { formatCompactUrlPath } from '../../core/domain';
 import { t } from '../../core/i18n';
 import type { EasyTabSettings, TabGroupInfo, TabItem } from '../../core/types';
 
@@ -49,6 +50,7 @@ export function TabRow({
   showQuickNumbers,
   multiWindow,
   hideGroupPill,
+  settings,
   onSelect,
   onActivate,
   onClose,
@@ -88,9 +90,10 @@ export function TabRow({
         paddingRight: 'var(--et-row-px)',
         borderRadius: '8px',
         border: selected
-          ? '2px solid var(--et-accent-ring)'
-          : '2px solid transparent',
+          ? '1.5px solid var(--et-accent-ring)'
+          : '1.5px solid transparent',
         backgroundColor: selected ? 'var(--et-accent-fill)' : 'transparent',
+        boxShadow: selected ? '0 0 0 1px var(--et-accent-fill)' : 'none',
       }}
       class="group relative flex w-full cursor-pointer items-center justify-between gap-[8px] transition-[background-color,border-color] duration-75"
     >
@@ -114,16 +117,29 @@ export function TabRow({
           )}
         </div>
 
-        <span
-          style={{
-            fontSize: 'var(--et-font-row)',
-            color: 'var(--et-text)',
-          }}
-          class={`truncate font-medium ${tab.discarded ? 'opacity-65' : ''}`}
-          title={tab.title}
-        >
-          {tab.title}
-        </span>
+        <div class="flex min-w-0 flex-1 items-baseline gap-[8px]">
+          <span
+            style={{
+              fontSize: 'var(--et-font-row)',
+              color: 'var(--et-text)',
+            }}
+            class={`truncate font-medium ${tab.discarded ? 'opacity-65' : ''}`}
+            title={tab.title}
+          >
+            {tab.title}
+          </span>
+          {settings.showUrlSubtitle && (() => {
+            const pathHint = formatCompactUrlPath(tab.url);
+            return pathHint ? (
+              <span
+                class="shrink-0 max-w-[190px] truncate text-[11px] font-normal text-[var(--et-text-faint)]"
+                title={tab.url}
+              >
+                {pathHint}
+              </span>
+            ) : null;
+          })()}
+        </div>
       </div>
 
       {/* Right: hover quick actions + compact AltTab-style badges */}

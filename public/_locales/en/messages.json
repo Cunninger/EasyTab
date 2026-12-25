@@ -387,5 +387,56 @@
   },
   "domainToggleTitle": {
     "message": "Switch domain grouping level"
+  },
+  "optAccentColor": {
+    "message": "Accent color"
+  },
+  "optGlassStyle": {
+    "message": "Surface material"
+  },
+  "optGlassStyleDesc": {
+    "message": "Adjust translucency and contrast of the floating switcher."
+  },
+  "optGlassFrosted": {
+    "message": "Frosted"
+  },
+  "optGlassCrystal": {
+    "message": "Crystal"
+  },
+  "optGlassSolid": {
+    "message": "Solid"
+  },
+  "optPanelSize": {
+    "message": "Panel size"
+  },
+  "optPanelSizeDesc": {
+    "message": "Adjust overall switcher width and visible height."
+  },
+  "optSizeCompact": {
+    "message": "Compact"
+  },
+  "optSizeStandard": {
+    "message": "Standard"
+  },
+  "optSizeWide": {
+    "message": "Wide"
+  },
+  "optSidebarWidth": {
+    "message": "Sidebar width"
+  },
+  "optSidebarWidthDesc": {
+    "message": "Width of the left group rail in Sidebar layout (px)."
+  },
+  "optHighlightSubdomain": {
+    "message": "Highlight subdomain prefix"
+  },
+  "optHighlightSubdomainDesc": {
+    "message": "Emphasize prefixes like docs or git and soften the shared root suffix."
+  },
+  "optShowUrlSubtitle": {
+    "message": "Show URL path hint"
+  },
+  "optShowUrlSubtitleDesc": {
+    "message": "Display a subtle path suffix beside titles to tell duplicate-titled tabs apart."
   }
 }

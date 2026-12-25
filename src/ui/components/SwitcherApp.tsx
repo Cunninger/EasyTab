@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, DEFAULT_SHORTCUT } from '../../core/defaults';
+import { splitDomainDisplay } from '../../core/domain';
 import { buildGroupedSections } from '../../core/grouping';
 import { t } from '../../core/i18n';
 import { getInitialSelectionIndex } from '../../core/mru';
@@ -43,6 +44,27 @@ function layoutLabel(mode: GroupLayoutMode): string {
     case 'pills':
       return t('optLayoutPills');
   }
+}
+
+function computeOverlayWidth(
+  isGroupedView: boolean,
+  groupLayout: GroupLayoutMode,
+  panelSize: 'compact' | 'standard' | 'wide',
+): string {
+  if (!isGroupedView || groupLayout === 'cards' || groupLayout === 'pills') {
+    if (panelSize === 'compact') return '520px';
+    if (panelSize === 'wide') return '680px';
+    return '600px';
+  }
+  if (groupLayout === 'sidebar') {
+    if (panelSize === 'compact') return '720px';
+    if (panelSize === 'wide') return '960px';
+    return '840px';
+  }
+  // grid
+  if (panelSize === 'compact') return '780px';
+  if (panelSize === 'wide') return '1020px';
+  return '880px';
 }
 
 interface SwitcherAppProps {
@@ -104,7 +126,6 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     }
   }, [showToast, viewInitialized]);
 
-  // Initial fetch + focus
   useEffect(() => {
     void loadSnapshot();
     const timer = window.setTimeout(() => {
@@ -125,7 +146,6 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     };
   }, []);
 
-  // Reset section filter when switching views
   useEffect(() => {
     setSelectedSectionId(null);
   }, [viewMode]);
@@ -160,7 +180,6 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     );
   }, [snapshot, filteredTabs, viewMode, domainGranularity]);
 
-  // Ensure selectedSectionId stays valid
   useEffect(() => {
     if (selectedSectionId && !sections.some((s) => s.id === selectedSectionId)) {
       setSelectedSectionId(null);
@@ -189,7 +208,6 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     return out;
   }, [displayedSections, collapsedSections, isSearching]);
 
-  // Initialize selection to previous MRU tab when snapshot first arrives
   const initialSelectedRef = useRef(false);
   useEffect(() => {
     if (!snapshot || initialSelectedRef.current || visibleTabs.length === 0) return;
@@ -203,7 +221,6 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     setSelectedIndex(Math.max(0, idx));
   }, [snapshot, visibleTabs, isSearching]);
 
-  // Keep selectedIndex within bounds
   useEffect(() => {
     if (visibleTabs.length === 0) {
       setSelectedIndex(-1);
@@ -220,7 +237,6 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     });
   }, [visibleTabs.length, isSearching]);
 
-  // Step forward when parent overlay increments stepSignal
   useEffect(() => {
     if (stepSignal === lastStepSignalRef.current) return;
     lastStepSignalRef.current = stepSignal;
@@ -344,20 +360,17 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     [showToast, domainGranularity],
   );
 
-  const switchDomainGranularity = useCallback(
-    (next: DomainGranularity) => {
-      setDomainGranularity(next);
-      setSelectedSectionId(null);
-      setSnapshot((prev) =>
-        prev ? { ...prev, settings: { ...prev.settings, domainGranularity: next } } : prev,
-      );
-      void sendRuntimeMessage({
-        type: 'SAVE_SETTINGS',
-        patch: { domainGranularity: next },
-      }).catch(() => {});
-    },
-    [],
-  );
+  const switchDomainGranularity = useCallback((next: DomainGranularity) => {
+    setDomainGranularity(next);
+    setSelectedSectionId(null);
+    setSnapshot((prev) =>
+      prev ? { ...prev, settings: { ...prev.settings, domainGranularity: next } } : prev,
+    );
+    void sendRuntimeMessage({
+      type: 'SAVE_SETTINGS',
+      patch: { domainGranularity: next },
+    }).catch(() => {});
+  }, []);
 
   const closeNativeGroup = useCallback(
     async (groupId: number) => {
@@ -410,22 +423,19 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     [showToast],
   );
 
-  const toggleSectionCollapse = useCallback(
-    (sectionId: string, nativeGroupId?: number) => {
-      setCollapsedSections((prev) => {
-        const nextCollapsed = !prev[sectionId];
-        if (nativeGroupId !== undefined) {
-          void sendRuntimeMessage({
-            type: 'TOGGLE_GROUP_COLLAPSE',
-            groupId: nativeGroupId,
-            collapsed: nextCollapsed,
-          }).catch(() => {});
-        }
-        return { ...prev, [sectionId]: nextCollapsed };
-      });
-    },
-    [],
-  );
+  const toggleSectionCollapse = useCallback((sectionId: string, nativeGroupId?: number) => {
+    setCollapsedSections((prev) => {
+      const nextCollapsed = !prev[sectionId];
+      if (nativeGroupId !== undefined) {
+        void sendRuntimeMessage({
+          type: 'TOGGLE_GROUP_COLLAPSE',
+          groupId: nativeGroupId,
+          collapsed: nextCollapsed,
+        }).catch(() => {});
+      }
+      return { ...prev, [sectionId]: nextCollapsed };
+    });
+  }, []);
 
   const cycleView = useCallback((delta: number) => {
     setViewMode((prev) => {
@@ -495,18 +505,29 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const multiWindow = (snapshot?.windows.length ?? 0) > 1;
   const isHoldReleaseActive = hostMode === 'overlay' && settings.triggerMode === 'hold-release';
 
-  const overlayWidthClass =
-    !isGroupedView
-      ? 'w-[560px]'
-      : groupLayout === 'grid'
-        ? 'w-[840px]'
-        : groupLayout === 'sidebar'
-          ? 'w-[740px]'
-          : 'w-[580px]';
+  const overlayMaxHeight =
+    settings.panelSize === 'compact' ? '70vh' : settings.panelSize === 'wide' ? '88vh' : '80vh';
+  const overlayWidth = computeOverlayWidth(isGroupedView, groupLayout, settings.panelSize);
+  const sidebarWidthPx =
+    hostMode === 'popup' ? Math.min(settings.sidebarWidth, 190) : settings.sidebarWidth;
 
-  // Reset row refs before rendering
   rowRefs.current = [];
   let runningFlatIndex = 0;
+
+  const renderSectionTitle = (section: TabSection) => {
+    if (section.kind === 'domain' && settings.highlightSubdomainPrefix) {
+      const parts = splitDomainDisplay(section.title);
+      if (parts.secondary) {
+        return (
+          <span class="truncate">
+            <span class="font-semibold text-[var(--et-text)]">{parts.primary}</span>
+            <span class="font-normal text-[var(--et-text-faint)]">{parts.secondary}</span>
+          </span>
+        );
+      }
+    }
+    return <span class="truncate">{section.title}</span>;
+  };
 
   const renderSectionCard = (section: TabSection, barPosition: 'left' | 'top') => {
     const isCollapsed = !isSearching && Boolean(collapsedSections[section.id]);
@@ -523,6 +544,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
           section={section}
           collapsed={isCollapsed}
           faviconUrl={fav}
+          highlightSubdomainPrefix={settings.highlightSubdomainPrefix}
           onToggleCollapse={() => toggleSectionCollapse(section.id, section.nativeGroupId)}
           onGroupDomain={
             section.kind === 'domain' && section.domainKey
@@ -543,7 +565,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         />
 
         {!isCollapsed && (
-          <div class="flex flex-col p-[4px]" style={{ gap: 'var(--et-row-gap)' }}>
+          <div class="flex flex-col p-[5px]" style={{ gap: 'var(--et-row-gap)' }}>
             {section.tabs.map((tab) => {
               const flatIndex = runningFlatIndex;
               runningFlatIndex += 1;
@@ -591,7 +613,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
   const renderMruRows = () => (
     <div
-      class="et-scroll flex-1 overflow-y-auto px-[8px] py-[6px]"
+      class="et-scroll flex-1 overflow-y-auto px-[9px] py-[7px]"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--et-row-gap)' }}
     >
       {filteredTabs.map((tab) => {
@@ -629,7 +651,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   );
 
   const emptyBlock = (
-    <div class="py-[32px] text-center text-[12px] text-[var(--et-text-faint)]">
+    <div class="py-[36px] text-center text-[12px] text-[var(--et-text-faint)]">
       {isSearching ? t('emptyNoMatches') : t('emptyNoTabs')}
     </div>
   );
@@ -641,26 +663,37 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       ref={rootRef}
       tabIndex={-1}
       data-theme={resolvedTheme}
+      data-accent={settings.accentColor}
+      data-glass={settings.glassStyle}
       data-density={settings.density}
-      class={`et-root relative flex flex-col outline-none transition-[width] duration-150 ${
+      style={
         hostMode === 'overlay'
-          ? `${overlayWidthClass} max-w-[92vw] max-h-[78vh] rounded-[14px] et-glass`
+          ? {
+              width: overlayWidth,
+              maxWidth: '94vw',
+              maxHeight: overlayMaxHeight,
+            }
+          : undefined
+      }
+      class={`et-root relative flex flex-col overflow-hidden outline-none transition-[width] duration-150 ${
+        hostMode === 'overlay'
+          ? 'rounded-[15px] et-glass'
           : 'h-screen w-full bg-[var(--et-panel-bg)]'
       }`}
     >
       {/* Fallback notice on restricted pages */}
       {hostMode !== 'overlay' && snapshot?.isRestrictedFallback && (
-        <div class="border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[12px] py-[4px] text-[11px] text-[var(--et-text-muted)]">
+        <div class="border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[14px] py-[5px] text-[11px] text-[var(--et-text-muted)]">
           {t('fallbackNotice')}
         </div>
       )}
 
       {/* Search bar (optional via settings) */}
       {settings.showSearchBar && (
-        <div class="flex items-center gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[9px]">
+        <div class="flex items-center gap-[10px] border-b border-[var(--et-divider)] px-[14px] py-[11px]">
           <svg
-            width="15"
-            height="15"
+            width="16"
+            height="16"
             viewBox="0 0 16 16"
             fill="none"
             class="shrink-0 text-[var(--et-text-faint)]"
@@ -683,35 +716,45 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             onBlur={() => setSearchFocused(false)}
             placeholder={t('searchPlaceholder')}
             aria-label={t('searchAriaLabel')}
-            class="h-[24px] min-w-0 flex-1 bg-transparent text-[13px] text-[var(--et-text)] placeholder:text-[var(--et-text-faint)] outline-none"
+            class="h-[24px] min-w-0 flex-1 bg-transparent text-[14px] text-[var(--et-text)] placeholder:text-[var(--et-text-faint)] outline-none"
           />
-          {query && (
+          {query ? (
             <button
               type="button"
               onClick={() => {
                 setQuery('');
                 searchInputRef.current?.focus();
               }}
-              class="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[var(--et-badge-bg)] text-[11px] text-[var(--et-text-muted)] hover:text-[var(--et-text)]"
+              class="flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[var(--et-badge-bg)] text-[12px] text-[var(--et-text-muted)] hover:text-[var(--et-text)]"
             >
               ×
             </button>
-          )}
+          ) : snapshot?.shortcut ? (
+            <kbd class="et-kbd shrink-0">{snapshot.shortcut}</kbd>
+          ) : null}
         </div>
       )}
 
       {/* View switcher, layout switcher & domain auto-group bar */}
-      <div class="flex items-center justify-between gap-[6px] border-b border-[var(--et-divider)] px-[10px] py-[6px]">
-        <div class="flex items-center gap-[2px] rounded-[7px] bg-[var(--et-surface-subtle)] p-[2px]">
+      <div class="flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[7px]">
+        <div class="flex items-center gap-[2px] rounded-[8px] bg-[var(--et-surface-subtle)] p-[2.5px]">
           {VIEW_MODES.map((mode) => (
             <button
               key={mode}
               type="button"
               onClick={() => setViewMode(mode)}
-              class={`rounded-[5px] px-[8px] py-[3px] text-[11px] font-medium whitespace-nowrap transition-colors ${
+              style={
                 viewMode === mode
-                  ? 'bg-[var(--et-accent)] text-white shadow-sm'
-                  : 'text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
+                  ? {
+                      background: 'var(--et-seg-active-bg)',
+                      boxShadow: 'var(--et-seg-active-shadow)',
+                    }
+                  : undefined
+              }
+              class={`rounded-[6px] px-[9px] py-[3px] text-[11px] whitespace-nowrap transition-colors ${
+                viewMode === mode
+                  ? 'font-semibold text-[var(--et-text)]'
+                  : 'font-medium text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
               }`}
             >
               {viewLabel(mode)}
@@ -719,19 +762,27 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
           ))}
         </div>
 
-        <div class="flex items-center gap-[4px]">
+        <div class="flex items-center gap-[5px]">
           {viewMode === 'domain' && (
             <div
-              class="flex items-center gap-[1px] rounded-[6px] bg-[var(--et-surface-subtle)] p-[2px]"
+              class="flex items-center gap-[1px] rounded-[7px] bg-[var(--et-surface-subtle)] p-[2px]"
               title={t('domainToggleTitle')}
             >
               <button
                 type="button"
                 onClick={() => switchDomainGranularity('etld1')}
-                class={`rounded-[4px] px-[6px] py-[2px] text-[10px] font-medium whitespace-nowrap transition-colors ${
+                style={
                   domainGranularity === 'etld1'
-                    ? 'bg-[var(--et-card-bg)] text-[var(--et-text)] shadow-sm'
-                    : 'text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
+                    ? {
+                        background: 'var(--et-seg-active-bg)',
+                        boxShadow: 'var(--et-seg-active-shadow)',
+                      }
+                    : undefined
+                }
+                class={`rounded-[5px] px-[7px] py-[2px] text-[10px] whitespace-nowrap transition-colors ${
+                  domainGranularity === 'etld1'
+                    ? 'font-semibold text-[var(--et-text)]'
+                    : 'font-medium text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
                 }`}
               >
                 {t('domainToggleRoot')}
@@ -739,10 +790,18 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
               <button
                 type="button"
                 onClick={() => switchDomainGranularity('subdomain')}
-                class={`rounded-[4px] px-[6px] py-[2px] text-[10px] font-medium whitespace-nowrap transition-colors ${
+                style={
                   domainGranularity !== 'etld1'
-                    ? 'bg-[var(--et-card-bg)] text-[var(--et-text)] shadow-sm'
-                    : 'text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
+                    ? {
+                        background: 'var(--et-seg-active-bg)',
+                        boxShadow: 'var(--et-seg-active-shadow)',
+                      }
+                    : undefined
+                }
+                class={`rounded-[5px] px-[7px] py-[2px] text-[10px] whitespace-nowrap transition-colors ${
+                  domainGranularity !== 'etld1'
+                    ? 'font-semibold text-[var(--et-text)]'
+                    : 'font-medium text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
                 }`}
               >
                 {t('domainToggleSub')}
@@ -754,7 +813,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             type="button"
             onClick={() => void runGroupByDomain()}
             title={t('actionAutoGroupDomains')}
-            class="flex items-center gap-[4px] rounded-[6px] bg-[var(--et-surface-subtle)] px-[7px] py-[3px] text-[11px] font-medium whitespace-nowrap text-[var(--et-accent)] hover:bg-[var(--et-accent-fill)]"
+            class="flex h-[26px] items-center gap-[5px] rounded-[7px] bg-[var(--et-accent-fill)] px-[8px] text-[11px] font-medium whitespace-nowrap text-[var(--et-accent)] hover:opacity-85"
           >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <rect x="2" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
@@ -771,7 +830,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
               onClick={cycleLayout}
               title={`${t('actionCycleLayout')}: ${layoutLabel(groupLayout)}`}
               aria-label={t('actionCycleLayout')}
-              class="flex h-[24px] items-center gap-[4px] rounded-[6px] bg-[var(--et-surface-subtle)] px-[6px] text-[11px] font-medium text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
+              class="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] bg-[var(--et-surface-subtle)] text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
             >
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 {groupLayout === 'sidebar' ? (
@@ -811,7 +870,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             }}
             title={t('actionOpenSettings')}
             aria-label={t('actionOpenSettings')}
-            class="flex h-[24px] w-[24px] items-center justify-center rounded-[6px] text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
+            class="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] bg-[var(--et-surface-subtle)] text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
           >
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.4" />
@@ -828,11 +887,11 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
       {/* Scheme D: Top horizontal pill directory */}
       {isGroupedView && groupLayout === 'pills' && sections.length > 0 && (
-        <div class="et-scroll-x flex items-center gap-[5px] overflow-x-auto border-b border-[var(--et-divider)] px-[10px] py-[6px]">
+        <div class="et-scroll-x flex items-center gap-[6px] overflow-x-auto border-b border-[var(--et-divider)] px-[12px] py-[7px]">
           <button
             type="button"
             onClick={() => setSelectedSectionId(null)}
-            class={`inline-flex shrink-0 items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[11px] font-medium transition-colors ${
+            class={`inline-flex shrink-0 items-center gap-[5px] rounded-full border px-[10px] py-[3px] text-[11px] font-medium transition-colors ${
               selectedSectionId === null
                 ? 'border-[var(--et-accent)] bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
                 : 'border-[var(--et-card-border)] bg-[var(--et-card-bg)] text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
@@ -851,7 +910,8 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
                 type="button"
                 data-grp-accent={section.color ?? 'grey'}
                 onClick={() => setSelectedSectionId(active ? null : section.id)}
-                class={`inline-flex shrink-0 items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[11px] font-medium transition-colors ${
+                title={section.title}
+                class={`inline-flex shrink-0 items-center gap-[6px] rounded-full border px-[10px] py-[3px] text-[11px] font-medium transition-colors ${
                   active
                     ? 'border-[var(--et-grp-accent)] bg-[var(--et-accent-fill)] text-[var(--et-text)]'
                     : 'border-[var(--et-card-border)] bg-[var(--et-card-bg)] text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
@@ -861,9 +921,9 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
                   <img
                     src={fav}
                     alt=""
-                    width={12}
-                    height={12}
-                    class="h-[12px] w-[12px] shrink-0 rounded-[2px] object-contain"
+                    width={13}
+                    height={13}
+                    class="h-[13px] w-[13px] shrink-0 rounded-[3px] object-contain"
                   />
                 ) : (
                   <span
@@ -871,7 +931,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
                     class="et-grp-dot h-[7px] w-[7px] shrink-0 rounded-full"
                   />
                 )}
-                <span class="max-w-[120px] truncate">{section.title}</span>
+                <span class="max-w-[160px] truncate">{renderSectionTitle(section)}</span>
                 <span class="tabular-nums opacity-70">{section.count}</span>
               </button>
             );
@@ -881,27 +941,33 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
       {/* Main list area */}
       {!snapshot || visibleTabs.length === 0 ? (
-        <div class="flex-1 overflow-y-auto px-[10px] py-[8px]">{snapshot ? emptyBlock : null}</div>
+        <div class="flex-1 overflow-y-auto px-[12px] py-[10px]">{snapshot ? emptyBlock : null}</div>
       ) : !isGroupedView ? (
         renderMruRows()
       ) : groupLayout === 'sidebar' ? (
-        /* Scheme B: Left group directory + right tab list */
+        /* Scheme B: Roomy left group directory + right tab cards */
         <div class="flex min-h-0 flex-1 overflow-hidden">
-          <aside class="et-scroll w-[184px] shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[6px] space-y-[3px]">
+          <aside
+            style={{ width: `${sidebarWidthPx}px` }}
+            class="et-scroll shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
+          >
             <button
               type="button"
+              data-active={selectedSectionId === null ? 'true' : 'false'}
+              data-grp-accent="blue"
               onClick={() => setSelectedSectionId(null)}
-              class={`flex h-[30px] w-full items-center justify-between gap-[6px] rounded-[7px] border px-[8px] text-[12px] font-medium transition-colors ${
-                selectedSectionId === null
-                  ? 'border-[var(--et-accent)] bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
-                  : 'border-transparent text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]'
-              }`}
+              style={{
+                ['--et-grp-accent' as string]: 'var(--et-accent)',
+              }}
+              class="et-sidebar-item"
             >
-              <span class="truncate">{t('groupAll')}</span>
-              <span class="rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[0px] text-[10px] font-semibold tabular-nums">
+              <span class="truncate font-semibold">{t('groupAll')}</span>
+              <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[1px] text-[10px] font-semibold tabular-nums text-[var(--et-text-muted)]">
                 {filteredTabs.length}
               </span>
             </button>
+
+            <div class="my-[5px] h-[1px] bg-[var(--et-divider)] mx-[6px]" />
 
             {sections.map((section) => {
               const active = selectedSectionId === section.id;
@@ -910,36 +976,34 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
                 <button
                   key={section.id}
                   type="button"
+                  data-active={active ? 'true' : 'false'}
                   data-grp-accent={section.color ?? 'grey'}
                   onClick={() => setSelectedSectionId(section.id)}
-                  style={{
-                    borderLeftWidth: '3px',
-                    borderLeftColor: section.color ? 'var(--et-grp-accent)' : 'transparent',
-                  }}
-                  class={`flex h-[32px] w-full items-center justify-between gap-[6px] rounded-[7px] border px-[7px] text-left text-[12px] transition-colors ${
-                    active
-                      ? 'border-[var(--et-accent-ring)] bg-[var(--et-accent-fill)] font-semibold text-[var(--et-text)]'
-                      : 'border-transparent text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]'
-                  }`}
+                  title={section.title}
+                  class="et-sidebar-item"
                 >
-                  <span class="flex min-w-0 flex-1 items-center gap-[6px]">
+                  <span class="flex min-w-0 flex-1 items-center gap-[8px]">
                     {fav ? (
-                      <img
-                        src={fav}
-                        alt=""
-                        width={14}
-                        height={14}
-                        class="h-[14px] w-[14px] shrink-0 rounded-[3px] object-contain"
-                      />
+                      <span class="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[5px] bg-[var(--et-surface-subtle)]">
+                        <img
+                          src={fav}
+                          alt=""
+                          width={14}
+                          height={14}
+                          class="h-[14px] w-[14px] rounded-[2px] object-contain"
+                        />
+                      </span>
                     ) : (
-                      <span
-                        data-color={section.color ?? 'grey'}
-                        class="et-grp-dot h-[7px] w-[7px] shrink-0 rounded-full"
-                      />
+                      <span class="flex h-[20px] w-[20px] shrink-0 items-center justify-center">
+                        <span
+                          data-color={section.color ?? 'grey'}
+                          class="et-grp-dot h-[8px] w-[8px] rounded-full"
+                        />
+                      </span>
                     )}
-                    <span class="truncate">{section.title}</span>
+                    {renderSectionTitle(section)}
                   </span>
-                  <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[5px] text-[10px] font-semibold tabular-nums text-[var(--et-text-faint)]">
+                  <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[1px] text-[10px] font-semibold tabular-nums text-[var(--et-text-faint)]">
                     {section.count}
                   </span>
                 </button>
@@ -949,7 +1013,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
           <div
             role="listbox"
-            class="et-scroll flex-1 min-w-0 overflow-y-auto p-[8px] flex flex-col gap-[8px]"
+            class="et-scroll flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
           >
             {displayedSections.map((section) => renderSectionCard(section, 'left'))}
           </div>
@@ -958,7 +1022,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         /* Scheme C: Multi-column bento group card wall */
         <div
           role="listbox"
-          class="et-scroll flex-1 overflow-y-auto p-[10px]"
+          class="et-scroll flex-1 overflow-y-auto p-[12px]"
           style={{
             display: 'grid',
             gridTemplateColumns: useGridCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
@@ -972,47 +1036,41 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         /* Scheme A & D: Vertical independent color-bar group cards */
         <div
           role="listbox"
-          class="et-scroll flex-1 overflow-y-auto p-[9px] flex flex-col gap-[9px]"
+          class="et-scroll flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
         >
           {displayedSections.map((section) => renderSectionCard(section, 'left'))}
         </div>
       )}
 
       {/* Footer keyboard hints */}
-      <div class="flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[12px] py-[6px] text-[10px] text-[var(--et-text-faint)]">
-        <div class="flex items-center gap-[10px]">
-          <span>
-            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">↑↓</kbd>{' '}
+      <div class="flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[13px] py-[7px] text-[10px] text-[var(--et-text-faint)]">
+        <div class="flex items-center gap-[12px]">
+          <span class="inline-flex items-center gap-[4px]">
+            <kbd class="et-kbd">↑↓</kbd>
             {t('footerNavigate')}
           </span>
-          <span>
-            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">
-              {isHoldReleaseActive ? 'Release' : '↵'}
-            </kbd>{' '}
+          <span class="inline-flex items-center gap-[4px]">
+            <kbd class="et-kbd">{isHoldReleaseActive ? 'Release' : '↵'}</kbd>
             {isHoldReleaseActive ? t('footerRelease') : t('footerSwitch')}
           </span>
-          <span>
-            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">
-              {formatAltShortcut('G')}
-            </kbd>{' '}
+          <span class="inline-flex items-center gap-[4px]">
+            <kbd class="et-kbd">{formatAltShortcut('G')}</kbd>
             {t('footerGroup')}
           </span>
-          <span>
-            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">
-              {formatAltShortcut('W')}
-            </kbd>{' '}
+          <span class="inline-flex items-center gap-[4px]">
+            <kbd class="et-kbd">{formatAltShortcut('W')}</kbd>
             {t('footerClose')}
           </span>
         </div>
-        <span>
-          <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">Esc</kbd>{' '}
+        <span class="inline-flex items-center gap-[4px]">
+          <kbd class="et-kbd">Esc</kbd>
           {t('footerCancel')}
         </span>
       </div>
 
       {/* Toast notification */}
       {toast && (
-        <div class="pointer-events-none absolute bottom-[34px] left-1/2 -translate-x-1/2 rounded-full bg-[rgba(20,22,28,0.88)] px-[12px] py-[5px] text-[11px] font-medium text-white shadow-lg">
+        <div class="pointer-events-none absolute bottom-[38px] left-1/2 -translate-x-1/2 rounded-full bg-[rgba(20,22,28,0.9)] px-[13px] py-[5px] text-[11px] font-medium text-white shadow-lg">
           {toast}
         </div>
       )}

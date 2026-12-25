@@ -6,6 +6,9 @@ export type DomainGranularity = 'etld1' | 'subdomain' | 'hostname';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type DensityMode = 'compact' | 'comfortable';
 export type GroupLayoutMode = 'cards' | 'sidebar' | 'grid' | 'pills';
+export type PanelSizeMode = 'compact' | 'standard' | 'wide';
+export type AccentColorMode = 'blue' | 'indigo' | 'violet' | 'emerald' | 'amber' | 'rose';
+export type GlassStyleMode = 'frosted' | 'crystal' | 'solid';
 export type HostMode = 'overlay' | 'popup' | 'window';
 
 export type ChromeGroupColor =
@@ -30,7 +33,13 @@ export interface EasyTabSettings {
   skipGrouped: boolean;
   skipPinned: boolean;
   theme: ThemeMode;
+  accentColor: AccentColorMode;
+  glassStyle: GlassStyleMode;
+  panelSize: PanelSizeMode;
+  sidebarWidth: number;
   density: DensityMode;
+  highlightSubdomainPrefix: boolean;
+  showUrlSubtitle: boolean;
   showSearchBar: boolean;
   showWindowBadge: boolean;
   showGroupBadge: boolean;

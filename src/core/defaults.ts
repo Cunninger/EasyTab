@@ -1,8 +1,11 @@
 import type {
+  AccentColorMode,
   DensityMode,
   DomainGranularity,
   EasyTabSettings,
+  GlassStyleMode,
   GroupLayoutMode,
+  PanelSizeMode,
   PresentationMode,
   TabScope,
   ThemeMode,
@@ -26,7 +29,13 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   skipGrouped: true,
   skipPinned: true,
   theme: 'system',
+  accentColor: 'blue',
+  glassStyle: 'frosted',
+  panelSize: 'standard',
+  sidebarWidth: 240,
   density: 'compact',
+  highlightSubdomainPrefix: true,
+  showUrlSubtitle: false,
   showSearchBar: true,
   showWindowBadge: true,
   showGroupBadge: true,
@@ -40,6 +49,16 @@ const VALID_GROUP_LAYOUT: readonly GroupLayoutMode[] = ['cards', 'sidebar', 'gri
 const VALID_SCOPE: readonly TabScope[] = ['allWindows', 'currentWindow'];
 const VALID_GRANULARITY: readonly DomainGranularity[] = ['etld1', 'subdomain', 'hostname'];
 const VALID_THEME: readonly ThemeMode[] = ['system', 'light', 'dark'];
+const VALID_ACCENT: readonly AccentColorMode[] = [
+  'blue',
+  'indigo',
+  'violet',
+  'emerald',
+  'amber',
+  'rose',
+];
+const VALID_GLASS: readonly GlassStyleMode[] = ['frosted', 'crystal', 'solid'];
+const VALID_PANEL_SIZE: readonly PanelSizeMode[] = ['compact', 'standard', 'wide'];
 const VALID_DENSITY: readonly DensityMode[] = ['compact', 'comfortable'];
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -52,11 +71,11 @@ function pickBoolean(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
-function clampMinTabs(value: unknown, fallback: number): number {
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   const rounded = Math.round(value);
-  if (rounded < 1) return 1;
-  if (rounded > 20) return 20;
+  if (rounded < min) return min;
+  if (rounded > max) return max;
   return rounded;
 }
 
@@ -87,11 +106,20 @@ export function mergeSettings(
       VALID_GRANULARITY,
       DEFAULT_SETTINGS.domainGranularity,
     ),
-    minTabsToGroup: clampMinTabs(input.minTabsToGroup, DEFAULT_SETTINGS.minTabsToGroup),
+    minTabsToGroup: clampInt(input.minTabsToGroup, 1, 20, DEFAULT_SETTINGS.minTabsToGroup),
     skipGrouped: pickBoolean(input.skipGrouped, DEFAULT_SETTINGS.skipGrouped),
     skipPinned: pickBoolean(input.skipPinned, DEFAULT_SETTINGS.skipPinned),
     theme: pickEnum(input.theme, VALID_THEME, DEFAULT_SETTINGS.theme),
+    accentColor: pickEnum(input.accentColor, VALID_ACCENT, DEFAULT_SETTINGS.accentColor),
+    glassStyle: pickEnum(input.glassStyle, VALID_GLASS, DEFAULT_SETTINGS.glassStyle),
+    panelSize: pickEnum(input.panelSize, VALID_PANEL_SIZE, DEFAULT_SETTINGS.panelSize),
+    sidebarWidth: clampInt(input.sidebarWidth, 180, 320, DEFAULT_SETTINGS.sidebarWidth),
     density: pickEnum(input.density, VALID_DENSITY, DEFAULT_SETTINGS.density),
+    highlightSubdomainPrefix: pickBoolean(
+      input.highlightSubdomainPrefix,
+      DEFAULT_SETTINGS.highlightSubdomainPrefix,
+    ),
+    showUrlSubtitle: pickBoolean(input.showUrlSubtitle, DEFAULT_SETTINGS.showUrlSubtitle),
     showSearchBar: pickBoolean(input.showSearchBar, DEFAULT_SETTINGS.showSearchBar),
     showWindowBadge: pickBoolean(input.showWindowBadge, DEFAULT_SETTINGS.showWindowBadge),
     showGroupBadge: pickBoolean(input.showGroupBadge, DEFAULT_SETTINGS.showGroupBadge),

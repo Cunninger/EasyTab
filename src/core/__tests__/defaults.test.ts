@@ -27,6 +27,15 @@ describe('defaults / mergeSettings', () => {
       'cards',
     );
     expect(mergeSettings({ domainGranularity: 'subdomain' }).domainGranularity).toBe('subdomain');
+    expect(mergeSettings({ accentColor: 'emerald' }).accentColor).toBe('emerald');
+    expect(mergeSettings({ accentColor: 'neon' as unknown as 'blue' }).accentColor).toBe('blue');
+    expect(mergeSettings({ glassStyle: 'crystal' }).glassStyle).toBe('crystal');
+    expect(mergeSettings({ panelSize: 'wide' }).panelSize).toBe('wide');
+    expect(mergeSettings({ sidebarWidth: 120 }).sidebarWidth).toBe(180);
+    expect(mergeSettings({ sidebarWidth: 420 }).sidebarWidth).toBe(320);
+    expect(mergeSettings({ sidebarWidth: 260.4 }).sidebarWidth).toBe(260);
+    expect(mergeSettings({ highlightSubdomainPrefix: false }).highlightSubdomainPrefix).toBe(false);
+    expect(mergeSettings({ showUrlSubtitle: true }).showUrlSubtitle).toBe(true);
     expect(merged.domainGranularity).toBe('hostname');
     expect(merged.minTabsToGroup).toBe(4);
     expect(merged.skipGrouped).toBe(false);

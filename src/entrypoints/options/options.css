@@ -382,3 +382,45 @@
     transition: none !important;
   }
 }
+
+/* Accent color palettes synced with Switcher */
+.opt-shell[data-accent='indigo'] {
+  --opt-accent: #5e6ad2;
+  --opt-accent-soft: rgba(94, 106, 210, 0.14);
+}
+.opt-shell[data-accent='violet'] {
+  --opt-accent: #8b5cf6;
+  --opt-accent-soft: rgba(139, 92, 246, 0.14);
+}
+.opt-shell[data-accent='emerald'] {
+  --opt-accent: #10b981;
+  --opt-accent-soft: rgba(16, 185, 129, 0.14);
+}
+.opt-shell[data-accent='amber'] {
+  --opt-accent: #f59e0b;
+  --opt-accent-soft: rgba(245, 158, 11, 0.16);
+}
+.opt-shell[data-accent='rose'] {
+  --opt-accent: #f43f5e;
+  --opt-accent-soft: rgba(244, 63, 94, 0.14);
+}
+
+/* Circular accent color swatches */
+.opt-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.opt-swatch:hover {
+  transform: scale(1.1);
+}
+
+.opt-swatch[data-active='true'] {
+  box-shadow: 0 0 0 2px var(--opt-surface), 0 0 0 4px var(--swatch-color);
+  transform: scale(1.06);
+}

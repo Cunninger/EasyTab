@@ -387,5 +387,56 @@
   },
   "domainToggleTitle": {
     "message": "切换主域名 / 二级域名分组"
+  },
+  "optAccentColor": {
+    "message": "主题强调色"
+  },
+  "optGlassStyle": {
+    "message": "面板材质"
+  },
+  "optGlassStyleDesc": {
+    "message": "调节悬浮切换面板的毛玻璃通透度与对比度。"
+  },
+  "optGlassFrosted": {
+    "message": "经典毛玻璃"
+  },
+  "optGlassCrystal": {
+    "message": "通透晶格"
+  },
+  "optGlassSolid": {
+    "message": "纯净实色"
+  },
+  "optPanelSize": {
+    "message": "面板尺寸"
+  },
+  "optPanelSizeDesc": {
+    "message": "控制居中悬浮面板的整体宽度与可视高度。"
+  },
+  "optSizeCompact": {
+    "message": "紧凑"
+  },
+  "optSizeStandard": {
+    "message": "标准"
+  },
+  "optSizeWide": {
+    "message": "宽屏"
+  },
+  "optSidebarWidth": {
+    "message": "侧栏宽度"
+  },
+  "optSidebarWidthDesc": {
+    "message": "左右双栏布局下左侧分组目录的宽度（像素）。"
+  },
+  "optHighlightSubdomain": {
+    "message": "高亮二级域名前缀"
+  },
+  "optHighlightSubdomainDesc": {
+    "message": "突出 docs、git 等子域名前缀，弱化重复的主域名后缀，长域名一眼扫清。"
+  },
+  "optShowUrlSubtitle": {
+    "message": "显示 URL 路径提示"
+  },
+  "optShowUrlSubtitleDesc": {
+    "message": "在标题旁显示精简路径，方便区分多个同名页面。"
   }
 }
