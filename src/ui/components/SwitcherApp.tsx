@@ -613,7 +613,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
   const renderMruRows = () => (
     <div
-      class="et-scroll flex-1 overflow-y-auto px-[9px] py-[7px]"
+      class="et-scroll min-h-0 flex-1 overflow-y-auto px-[9px] py-[7px]"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--et-row-gap)' }}
     >
       {filteredTabs.map((tab) => {
@@ -1013,7 +1013,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
           <div
             role="listbox"
-            class="et-scroll flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+            class="et-scroll min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
           >
             {displayedSections.map((section) => renderSectionCard(section, 'left'))}
           </div>
@@ -1022,7 +1022,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         /* Scheme C: Multi-column bento group card wall */
         <div
           role="listbox"
-          class="et-scroll flex-1 overflow-y-auto p-[12px]"
+          class="et-scroll min-h-0 flex-1 overflow-y-auto p-[12px]"
           style={{
             display: 'grid',
             gridTemplateColumns: useGridCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
@@ -1036,7 +1036,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         /* Scheme A & D: Vertical independent color-bar group cards */
         <div
           role="listbox"
-          class="et-scroll flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+          class="et-scroll min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
         >
           {displayedSections.map((section) => renderSectionCard(section, 'left'))}
         </div>

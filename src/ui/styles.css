@@ -11,6 +11,7 @@
   color: var(--et-text);
   -webkit-font-smoothing: antialiased;
   box-sizing: border-box;
+  overscroll-behavior: contain;
 }
 
 .et-root *,
@@ -190,6 +191,7 @@
 .et-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--et-scroll-thumb) transparent;
+  overscroll-behavior: contain;
 }
 
 .et-scroll::-webkit-scrollbar {
@@ -207,6 +209,7 @@
 
 .et-scroll-x {
   scrollbar-width: none;
+  overscroll-behavior: contain;
 }
 
 .et-scroll-x::-webkit-scrollbar {
