@@ -1,78 +1,136 @@
+<div align="center">
+
+<img src="./public/icon/128.png" width="84" height="84" alt="EasyTab Logo" />
+
 # EasyTab
 
-类 macOS AltTab 的 Chrome（Chromium MV3）标签页极速切换插件，支持多维实时分组、按域名自动成组与纯键盘原生标签组管理。
+**类 macOS AltTab 的 Chrome 标签页极速切换器**<br/>
+**多维实时分组 · 一键按域名归入原生标签组 · 纯键盘操作**
 
-> An AltTab-style fast tab switcher for Chrome with multi-view grouping, one-click domain auto-grouping into native Tab Groups, and keyboard-first controls.
+[![Release](https://img.shields.io/github/v/release/Cunninger/EasyTab?style=flat-square&color=2584FF)](https://github.com/Cunninger/EasyTab/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
+[![Manifest V3](https://img.shields.io/badge/Chrome-MV3-1E8E3E?style=flat-square)](https://developer.chrome.com/docs/extensions/mv3/)
+[![WXT + Preact](https://img.shields.io/badge/Built%20with-WXT%20%2B%20Preact-673AB8?style=flat-square)](https://wxt.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)](https://www.typescriptlang.org/)
 
-## 核心特性
+**简体中文** · [English](./README_EN.md)
 
-- **AltTab 风格紧凑毛玻璃列表**：高密度单行布局、favicon + 标题、蓝框高亮选中态、右侧紧凑状态角标（窗口编号圆标、分组色点/标签、快捷数字 `1–9`、播放/静音/置顶/休眠指示）。
-- **4 种实时分组视图**：
-  - **最近（Recent / MRU）**：按最近使用顺序排列（`chrome.storage.session` 持久化，SW 休眠不丢失），默认选中上一个活跃标签页。
+[快速安装](#快速安装) · [核心亮点](#核心亮点) · [四种布局](#四种可配置分组布局) · [快捷键](#默认快捷键) · [本地开发](#本地开发)
+
+<br/>
+
+<img src="./docs/hero-preview.svg" width="860" alt="EasyTab Frosted Glass Tab Switcher Preview" />
+
+</div>
+
+---
+
+## 为什么做 EasyTab？
+
+当你同时打开 30+ 个标签页和多个 Chrome 窗口时，顶部标签栏的标题已经被压得只剩图标，而浏览器自带搜索又缺少清晰的分组层级与原生标签组管理能力。
+
+**EasyTab** 把 macOS 上经典的 **AltTab** 极速切换体验搬进浏览器，同时与 Chrome 原生 `tabGroups` 无缝融合——按下 `⌥Q`（Windows/Linux 为 `Alt+Q`），毛玻璃面板瞬间居中弹出，纯键盘完成筛选、跳转、关闭与**一键按域名成组**。
+
+---
+
+## 核心亮点
+
+- **AltTab 级紧凑毛玻璃体验**
+  单行高密度竖排列表、蓝框高亮选中态、右侧状态与编号角标（窗口圆标、分组徽章、快捷数字 `1–9`、播放 / 静音 / 置顶 / 休眠状态）。基于 Shadow DOM 彻底隔离宿主网页样式。
+- **四种实时分组视图 + 一键按域名成组**
+  - **最近（Recent / MRU）**：按最近访问顺序排列（`chrome.storage.session` 持久化，后台休眠不丢），默认选中上一活跃标签页。
   - **标签组（Groups）**：实时同步 Chrome 原生 `tabGroups` 的组名、颜色与折叠状态。
-  - **窗口（Windows）**：按浏览器窗口聚合，跨窗口一键切换并聚焦前台。
-  - **域名（Domains）**：支持主域名（eTLD+1，如合并 `docs.github.com` 与 `github.com`）或完整主机名聚合，内部特殊协议页单独归类。
-- **一键按域名归入 Chrome 原生标签组**：支持当前窗口全量整理或单域名组整理，可配置最小成组阈值（默认 ≥2）、跳过已分组 / 跳过置顶标签页，按窗口边界独立成组并复用同名原生组。
-- **面板内原生标签组管理**：快速新建并命名原生标签组、移动标签到已有组、移出分组、折叠/展开或关闭整组，与 Chrome 标签栏双向同步。
-- **可配置弹出形态与触发手感**：
-  - 弹出形态：页面居中 Shadow DOM 悬浮层（在 `chrome://`、应用商店等受限页自动降级为 Popup / 独立小窗）或仅工具栏 Popup。
-  - 触发手感：**唤起后选择过滤（Toggle）** 或 **按住连按、松开跳转（Hold & Release）**。
-- **主题、密度与国际化**：浅色毛玻璃 / 深色毛玻璃 / 跟随系统；紧凑 / 舒适密度；内置简体中文（`zh_CN`）与英文（`en`）双语，配置通过 `chrome.storage.sync` 同步。
-- **权限最小化、全本地运行**：仅声明 `tabs`、`tabGroups`、`storage`、`scripting`，无任何远端上报或追踪。
+  - **窗口（Windows）**：跨窗口快速定位并聚焦目标窗口前台。
+  - **域名（Domains）**：支持 `eTLD+1` 主域名（合并 `docs.github.com` 与 `github.com`）或完整主机名聚合，**一键将同域名标签批量归入 Chrome 原生标签组**（支持最小阈值、跳过已分组 / 置顶、多窗口边界隔离与复用同名组）。
+- **双触发手感 & 零死角可用**
+  - 支持 **唤起筛选（Toggle）** 与 **按住连按、松开跳转（Hold & Release）** 两种触发手感。
+  - 支持 **按需动态注入**，无需刷新老标签页即可弹出居中浮层；在 `chrome://`、应用商店等受限页自动降级为 Toolbar Popup 或独立小窗。
+- **macOS 原生设置工作台（带实时预览）**
+  独立全屏标签页设置界面，左侧极简导航 + 分段控制器 + 数字步进器 + 立体键帽样式。顶部提供**实时联动预览窗**，切换主题（浅色 / 深色 / 跟随系统）、密度、视图、布局与角标即时可见。
+- **权限最小化 · 全本地运行 · 中英双语**
+  仅申请 `tabs`、`tabGroups`、`storage`、`scripting` 等必要权限，无任何远端上报或追踪；内置简体中文（`zh_CN`）与英文（`en`）`_locales` 资源，偏好设置通过 `chrome.storage.sync` 自动同步。
 
-## 默认快捷键
+---
 
-> 在 **macOS** 上，`Alt` 对应 **`Option (⌥)`** 键（默认唤起键为 `⌥Q`）。
+## 四种可配置分组布局
 
-| Windows / Linux | macOS | 作用 |
-| --- | --- | --- |
-| `Alt+Q` | `⌥Q` (`Option+Q`) | 唤起切换面板（或连按步进切换） |
-| `↑` / `↓` / `Tab` / `Shift+Tab` | `↑` / `↓` / `Tab` / `Shift+Tab` | 上下移动选中项 |
-| `←` / `→` | `←` / `→` | 切换分组视图（搜索框未聚焦时） |
-| `1`–`9`（或 `Alt+1`–`9`） | `1`–`9`（或 `⌥1`–`9`） | 直达对应编号标签页 |
-| `Enter` | `Enter` | 激活目标标签页并聚焦窗口（Hold & Release 模式下松开修饰键即可跳转） |
-| `Esc` | `Esc` | 取消并关闭面板 |
-| `Alt+G` | `⌥G` | 打开选中标签页的原生标签组管理菜单 |
-| `Alt+D` / `Alt+Shift+G` | `⌥D` / `⌥⇧G` | 一键按域名归入 Chrome 原生标签组 |
-| `Alt+W`（或 `Delete`） | `⌥W`（或 `Delete`） | 关闭当前选中标签页 |
-| `Alt+M` | `⌥M` | 静音 / 取消静音 |
-| `Alt+P` | `⌥P` | 置顶 / 取消置顶 |
+在「域名 / 标签组 / 窗口」视图下，可直接点击面板右上角的 **布局切换图标** 秒切对比，或在设置页固定默认布局：
 
-> 系统保留的 `Cmd+Tab` / `Alt+Tab` 无法被浏览器扩展接管。你可以在设置页点击「前往 Chrome 修改」或打开 `chrome://extensions/shortcuts` 自定义键位。
+| 布局 | 样式特点 | 默认宽度 | 适合场景 |
+| --- | --- | --- | --- |
+| **色条分组块**（默认） | 独立半透明分组块 + 左侧 `3px` 彩色竖条 + 组头真实网站图标 | `580px` | 保留经典竖排 AltTab 极速手感，层级一眼分清 |
+| **左右双栏** | 左侧分组目录 rail + 右侧选中组标签列表 | `740px` | 40+ 重度多标签、分组数量多的场景 |
+| **多列卡片墙** | 2 列 Bento 宽屏卡片墙，顶部 `3px` 彩色条 | `840px` | 宽屏显示器全局总览、少滚动快速定位 |
+| **顶部胶囊** | 横向彩色目录胶囊栏 + 下方色条分组块 | `580px` | 喜欢快速点选过滤单组的场景 |
 
-## 本地开发与构建
+> **细节打磨**：域名视图下自动隐藏与当前组同名的冗余右侧药丸；相邻域名组色自动避重，避免视觉撞色。
+
+---
+
+## 快速安装
+
+### 方式一：下载 Release 安装包（推荐）
+
+1. 前往 [GitHub Releases](https://github.com/Cunninger/EasyTab/releases/latest) 下载最新的 `easytab-0.1.0-chrome.zip` 并解压。
+2. 打开 Chrome 访问 `chrome://extensions`，开启右上角 **开发者模式**。
+3. 点击 **加载已解压的扩展程序**，选择解压后的目录即可。
+
+### 方式二：从源码构建
 
 ```bash
-# 安装依赖
+git clone https://github.com/Cunninger/EasyTab.git
+cd EasyTab
 npm install
-
-# 开发模式（热更新）
-npm run dev
-
-# 运行单元测试
-npm test
-
-# 类型检查
-npm run typecheck
-
-# 构建生产包（输出至 .output/chrome-mv3/）
 npm run build
 ```
 
-### 在 Chrome 中加载体验
+然后在 `chrome://extensions` 中加载 `.output/chrome-mv3` 目录。
 
-1. 打开 `chrome://extensions`，开启右上角 **开发者模式**。
-2. 点击 **加载已解压的扩展程序**，选择 `.output/chrome-mv3` 目录即可。
+---
 
-## 技术栈
+## 默认快捷键
 
-- [WXT](https://wxt.dev/)（MV3 构建与 Shadow DOM 样式隔离注入）
-- [Preact](https://preactjs.com/)（~3KB 轻量运行时）
-- TypeScript（`strict` + `noUncheckedIndexedAccess`）
-- Tailwind CSS
-- [tldts](https://github.com/remusao/tldts)（eTLD+1 公共后缀解析）
-- Vitest
+> 在 **macOS** 上，`Alt` 对应 **`Option (⌥)`** 键，默认唤起键为 **`⌥Q`**。已针对 macOS `Option` 组合键产生的特殊字符（如 `∑/©/¡`）做物理键位（`e.code`）兼容处理。
 
-## License
+| macOS | Windows / Linux | 功能 |
+| --- | --- | --- |
+| `⌥Q` | `Alt+Q` | 唤起切换面板（或连按步进切换） |
+| `↑` / `↓` / `Tab` / `⇧Tab` | `↑` / `↓` / `Tab` / `Shift+Tab` | 上下循环移动选中项 |
+| `←` / `→` | `←` / `→` | 切换分组视图（搜索框未聚焦时） |
+| `1`–`9`（或 `⌥1`–`9`） | `1`–`9`（或 `Alt+1`–`9`） | 直达对应编号标签页 |
+| `Enter` | `Enter` | 激活标签页并聚焦所属窗口 |
+| `Esc` | `Esc` | 取消并关闭面板 |
+| `⌥G` | `Alt+G` | 打开选中标签页的原生标签组菜单 |
+| `⌥D` / `⌥⇧G` | `Alt+D` / `Alt+Shift+G` | 一键按域名归入 Chrome 原生标签组 |
+| `⌥W`（或 `Delete`） | `Alt+W`（或 `Delete`） | 关闭当前选中标签页 |
+| `⌥M` | `Alt+M` | 静音 / 取消静音 |
+| `⌥P` | `Alt+P` | 置顶 / 取消置顶 |
 
-[MIT](./LICENSE)
+> 系统保留的 `Cmd+Tab` / `Alt+Tab` 无法被浏览器扩展接管。你可以在设置页点击 **前往 Chrome 修改** 或访问 `chrome://extensions/shortcuts` 自由更换键位。
+
+---
+
+## 本地开发
+
+```bash
+npm install        # 安装依赖
+npm run dev        # 开发模式（热更新）
+npm test           # 运行 Vitest 单元测试（35 条用例）
+npm run typecheck  # TypeScript 严格类型检查
+npm run build      # 生产构建（输出至 .output/chrome-mv3/）
+npm run zip        # 打包发布 ZIP（输出至 .output/）
+```
+
+### 技术栈
+
+- **框架**：[WXT](https://wxt.dev/)（MV3 构建与 `createShadowRootUi` 样式隔离注入）
+- **视图层**：[Preact](https://preactjs.com/)（~3KB 轻量运行时，零延迟弹出）
+- **语言与样式**：TypeScript（`strict` + `noUncheckedIndexedAccess`）· Tailwind CSS v3
+- **域名解析**：[tldts](https://github.com/remusao/tldts)（精准识别 `.com.cn` / `.co.uk` 等公共后缀）
+- **测试**：[Vitest](https://vitest.dev/)
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源。欢迎提 Issue / PR 一起把 EasyTab 打磨得更顺手！

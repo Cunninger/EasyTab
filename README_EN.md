@@ -1,0 +1,136 @@
+<div align="center">
+
+<img src="./public/icon/128.png" width="84" height="84" alt="EasyTab Logo" />
+
+# EasyTab
+
+**A macOS AltTab-style fast tab switcher for Chrome**<br/>
+**Multi-view grouping · One-click domain auto-grouping · Keyboard-first controls**
+
+[![Release](https://img.shields.io/github/v/release/Cunninger/EasyTab?style=flat-square&color=2584FF)](https://github.com/Cunninger/EasyTab/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
+[![Manifest V3](https://img.shields.io/badge/Chrome-MV3-1E8E3E?style=flat-square)](https://developer.chrome.com/docs/extensions/mv3/)
+[![WXT + Preact](https://img.shields.io/badge/Built%20with-WXT%20%2B%20Preact-673AB8?style=flat-square)](https://wxt.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)](https://www.typescriptlang.org/)
+
+[简体中文](./README.md) · **English**
+
+[Install](#quick-install) · [Highlights](#highlights) · [Layouts](#four-configurable-group-layouts) · [Shortcuts](#default-shortcuts) · [Development](#local-development)
+
+<br/>
+
+<img src="./docs/hero-preview.svg" width="860" alt="EasyTab Frosted Glass Tab Switcher Preview" />
+
+</div>
+
+---
+
+## Why EasyTab?
+
+With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny favicons and Chrome's built-in search lacks clear grouping hierarchy and keyboard-driven Tab Groups management.
+
+**EasyTab** brings the fast, focused feel of macOS **AltTab** into Chrome and pairs it with native `tabGroups` management. Press `⌥Q` on macOS (`Alt+Q` on Windows/Linux) to summon a frosted-glass overlay right in the center of your screen—filter, jump, close, or **auto-group tabs by domain** without touching your mouse.
+
+---
+
+## Highlights
+
+- **AltTab-inspired frosted-glass list**
+  Compact single-row layout, crisp blue selection ring, and right-aligned status badges (window index circles, group pills, `1–9` quick-jump numbers, audio / muted / pinned / discarded indicators). Isolated inside a Shadow DOM so host site CSS never leaks in.
+- **4 real-time views + one-click domain auto-grouping**
+  - **Recent (MRU)**: Ordered by most recently used tabs (persisted in `chrome.storage.session` across Service Worker sleep) with the previous tab pre-selected.
+  - **Groups**: Mirrors Chrome native `tabGroups` (title, color, collapsed state) in real time.
+  - **Windows**: Quickly locate and focus tabs across multiple windows.
+  - **Domains**: Aggregates by root domain (`eTLD+1`) or full hostname, with **one-click auto-grouping into native Chrome Tab Groups** (configurable minimum threshold, skip grouped/pinned, per-window isolation, and reuse of existing same-name groups).
+- **Dual trigger modes & universal fallback**
+  - Choose between **Toggle & Filter** or **Hold & Release (AltTab feel)**.
+  - **On-demand script injection** works immediately on already-open tabs without reloading; automatically falls back to a toolbar popup or compact standalone window on `chrome://` and Web Store pages.
+- **Full-tab Settings Workbench with Live Preview**
+  macOS-inspired settings UI featuring a minimal sidebar, segmented controls, numeric steppers, beveled shortcut keycaps, and a **live interactive preview** that updates instantly as you tweak theme, density, default view, layout, or badges.
+- **Minimal permissions · 100% local · Bilingual**
+  Uses only `tabs`, `tabGroups`, `storage`, and `scripting` with zero telemetry or remote calls. Full English & Simplified Chinese (`_locales`) support with `chrome.storage.sync` settings sync.
+
+---
+
+## Four Configurable Group Layouts
+
+Click the **layout toggle icon** in the top-right bar of any grouped view (or choose one in Settings) to switch live:
+
+| Layout | Style | Overlay Width | Best For |
+| --- | --- | --- | --- |
+| **Color Cards** *(default)* | Translucent cards with `3px` left accent bars & real site favicons | `580px` | Keeping classic vertical AltTab speed with sharp visual separation |
+| **Sidebar** | Left group directory rail + right tab list | `740px` | 40+ tabs with many distinct domains or groups |
+| **Grid** | 2-column Bento card wall with `3px` top accent bars | `840px` | Wide screens & seeing every group at once |
+| **Top Pills** | Scrollable colored pill strip + cards below | `580px` | Fast one-click filtering by group |
+
+> **Small touches:** Redundant domain pills are automatically hidden inside the matching domain group, and adjacent domain cards de-collide colors automatically.
+
+---
+
+## Quick Install
+
+### Option 1: Download Release Archive (Recommended)
+
+1. Download the latest `easytab-0.1.0-chrome.zip` from [GitHub Releases](https://github.com/Cunninger/EasyTab/releases/latest) and unzip it.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder.
+
+### Option 2: Build from Source
+
+```bash
+git clone https://github.com/Cunninger/EasyTab.git
+cd EasyTab
+npm install
+npm run build
+```
+
+Then load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
+
+---
+
+## Default Shortcuts
+
+> On **macOS**, `Alt` maps to **`Option (⌥)`** (`⌥Q` by default). Action shortcuts match physical key codes (`e.code`) so macOS Option glyphs (`∑/©/¡`) never break navigation.
+
+| macOS | Windows / Linux | Action |
+| --- | --- | --- |
+| `⌥Q` | `Alt+Q` | Open switcher (or step through tabs) |
+| `↑` / `↓` / `Tab` / `⇧Tab` | `↑` / `↓` / `Tab` / `Shift+Tab` | Move selection up / down |
+| `←` / `→` | `←` / `→` | Switch view mode (when search isn't focused) |
+| `1`–`9` (or `⌥1`–`9`) | `1`–`9` (or `Alt+1`–`9`) | Quick-jump to numbered tab |
+| `Enter` | `Enter` | Activate tab and focus window |
+| `Esc` | `Esc` | Cancel and close |
+| `⌥G` | `Alt+G` | Open native Tab Group menu |
+| `⌥D` / `⌥⇧G` | `Alt+D` / `Alt+Shift+G` | Auto-group tabs by domain |
+| `⌥W` (or `Delete`) | `Alt+W` (or `Delete`) | Close selected tab |
+| `⌥M` | `Alt+M` | Mute / unmute tab |
+| `⌥P` | `Alt+P` | Pin / unpin tab |
+
+> OS-reserved shortcuts like `Cmd+Tab` / `Alt+Tab` cannot be captured by extensions. Rebind freely at `chrome://extensions/shortcuts`.
+
+---
+
+## Local Development
+
+```bash
+npm install        # Install dependencies
+npm run dev        # Start dev server with HMR
+npm test           # Run Vitest unit tests (35 tests)
+npm run typecheck  # Run strict TypeScript check
+npm run build      # Build production MV3 bundle (.output/chrome-mv3/)
+npm run zip        # Package release ZIP (.output/)
+```
+
+### Tech Stack
+
+- [WXT](https://wxt.dev/) (MV3 bundling & `createShadowRootUi` isolation)
+- [Preact](https://preactjs.com/) (~3KB lightweight runtime)
+- TypeScript (`strict` + `noUncheckedIndexedAccess`) & Tailwind CSS v3
+- [tldts](https://github.com/remusao/tldts) (public suffix / eTLD+1 parsing)
+- [Vitest](https://vitest.dev/)
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE). Issues and PRs are welcome!
