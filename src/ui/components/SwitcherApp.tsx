@@ -96,6 +96,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const lastStepSignalRef = useRef(stepSignal);
 
   const settings = snapshot?.settings ?? DEFAULT_SETTINGS;
+  const nativeGroupEnabled = settings.enableNativeGroupActions;
   const resolvedTheme = useResolvedTheme(settings.theme);
 
   const showToast = useCallback((message: string) => {
@@ -480,11 +481,13 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       if (tab) void togglePin(tab);
     },
     onOpenGroupMenu: () => {
+      if (!nativeGroupEnabled) return;
       const tab = visibleTabs[selectedIndex];
       if (tab) setGroupMenuTab(tab);
     },
     onCycleView: cycleView,
     onAutoGroupDomains: () => {
+      if (!nativeGroupEnabled) return;
       void runGroupByDomain();
     },
   });
@@ -547,7 +550,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
           highlightSubdomainPrefix={settings.highlightSubdomainPrefix}
           onToggleCollapse={() => toggleSectionCollapse(section.id, section.nativeGroupId)}
           onGroupDomain={
-            section.kind === 'domain' && section.domainKey
+            nativeGroupEnabled && section.kind === 'domain' && section.domainKey
               ? () => void runGroupByDomain(section.domainKey)
               : undefined
           }
@@ -592,6 +595,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
                   showQuickNumbers={settings.showQuickNumbers}
                   multiWindow={multiWindow}
                   hideGroupPill={viewMode === 'tabGroups' || isRedundantDomainPill}
+                  showGroupAction={nativeGroupEnabled}
                   settings={settings}
                   onSelect={() => setSelectedIndex(flatIndex)}
                   onActivate={() => void activateTab(tab)}
@@ -634,6 +638,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             showGroupBadge={settings.showGroupBadge}
             showQuickNumbers={settings.showQuickNumbers}
             multiWindow={multiWindow}
+            showGroupAction={nativeGroupEnabled}
             settings={settings}
             onSelect={() => setSelectedIndex(flatIndex)}
             onActivate={() => void activateTab(tab)}
@@ -809,20 +814,22 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => void runGroupByDomain()}
-            title={t('actionAutoGroupDomains')}
-            class="flex h-[26px] items-center gap-[5px] rounded-[7px] bg-[var(--et-accent-fill)] px-[8px] text-[11px] font-medium whitespace-nowrap text-[var(--et-accent)] hover:opacity-85"
-          >
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="2" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-              <rect x="9" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-              <rect x="2" y="9.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-              <rect x="9" y="9.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-            </svg>
-            <span>{t('actionAutoGroupDomains')}</span>
-          </button>
+          {nativeGroupEnabled && (
+            <button
+              type="button"
+              onClick={() => void runGroupByDomain()}
+              title={t('actionAutoGroupDomains')}
+              class="flex h-[26px] items-center gap-[5px] rounded-[7px] bg-[var(--et-accent-fill)] px-[8px] text-[11px] font-medium whitespace-nowrap text-[var(--et-accent)] hover:opacity-85"
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
+                <rect x="9" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
+                <rect x="2" y="9.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
+                <rect x="9" y="9.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
+              </svg>
+              <span>{t('actionAutoGroupDomains')}</span>
+            </button>
+          )}
 
           {isGroupedView && (
             <button
@@ -1053,10 +1060,12 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             <kbd class="et-kbd">{isHoldReleaseActive ? 'Release' : '↵'}</kbd>
             {isHoldReleaseActive ? t('footerRelease') : t('footerSwitch')}
           </span>
-          <span class="inline-flex items-center gap-[4px]">
-            <kbd class="et-kbd">{formatAltShortcut('G')}</kbd>
-            {t('footerGroup')}
-          </span>
+          {nativeGroupEnabled && (
+            <span class="inline-flex items-center gap-[4px]">
+              <kbd class="et-kbd">{formatAltShortcut('G')}</kbd>
+              {t('footerGroup')}
+            </span>
+          )}
           <span class="inline-flex items-center gap-[4px]">
             <kbd class="et-kbd">{formatAltShortcut('W')}</kbd>
             {t('footerClose')}

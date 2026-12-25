@@ -36,6 +36,8 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ sidebarWidth: 260.4 }).sidebarWidth).toBe(260);
     expect(mergeSettings({ highlightSubdomainPrefix: false }).highlightSubdomainPrefix).toBe(false);
     expect(mergeSettings({ showUrlSubtitle: true }).showUrlSubtitle).toBe(true);
+    expect(DEFAULT_SETTINGS.enableNativeGroupActions).toBe(false);
+    expect(mergeSettings({ enableNativeGroupActions: true }).enableNativeGroupActions).toBe(true);
     expect(merged.domainGranularity).toBe('hostname');
     expect(merged.minTabsToGroup).toBe(4);
     expect(merged.skipGrouped).toBe(false);

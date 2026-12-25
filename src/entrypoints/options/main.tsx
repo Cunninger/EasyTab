@@ -242,6 +242,21 @@ function OptionsApp() {
     showToast(t('optResetToast'));
   }, [showToast]);
 
+  const handleUngroupAll = useCallback(async () => {
+    try {
+      const res = await sendRuntimeMessage<{ ungroupedCount: number }>({
+        type: 'UNGROUP_ALL_TABS',
+      });
+      if (res.ungroupedCount > 0) {
+        showToast(t('toastUngroupedResult', String(res.ungroupedCount)));
+      } else {
+        showToast(t('toastUngroupedNone'));
+      }
+    } catch (err) {
+      showToast(t('toastError', err instanceof Error ? err.message : String(err)));
+    }
+  }, [showToast]);
+
   const navItems: Array<{ id: NavSection; label: string; icon: preact.JSX.Element }> = [
     {
       id: 'general',
@@ -298,7 +313,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.3.0'}
+                  : '0.4.0'}
               </div>
             </div>
           </div>
@@ -408,91 +423,124 @@ function OptionsApp() {
 
           {/* Grouping & Domain Auto-Group */}
           {activeNav === 'grouping' && (
-            <section class="opt-group">
-              <SettingRow label={t('optDefaultView')} description={t('optDefaultViewDesc')}>
-                <SegmentedControl<ViewMode>
-                  ariaLabel={t('optDefaultView')}
-                  value={settings.defaultViewMode}
-                  onChange={(v) => void update('defaultViewMode', v)}
-                  options={[
-                    { value: 'mru', label: t('viewMru') },
-                    { value: 'tabGroups', label: t('viewTabGroups') },
-                    { value: 'window', label: t('viewWindow') },
-                    { value: 'domain', label: t('viewDomain') },
-                  ]}
-                />
-              </SettingRow>
+            <>
+              <section class="opt-group">
+                <SettingRow label={t('optDefaultView')} description={t('optDefaultViewDesc')}>
+                  <SegmentedControl<ViewMode>
+                    ariaLabel={t('optDefaultView')}
+                    value={settings.defaultViewMode}
+                    onChange={(v) => void update('defaultViewMode', v)}
+                    options={[
+                      { value: 'mru', label: t('viewMru') },
+                      { value: 'tabGroups', label: t('viewTabGroups') },
+                      { value: 'window', label: t('viewWindow') },
+                      { value: 'domain', label: t('viewDomain') },
+                    ]}
+                  />
+                </SettingRow>
 
-              <SettingRow label={t('optGroupLayout')} description={t('optGroupLayoutDesc')}>
-                <SegmentedControl<GroupLayoutMode>
-                  ariaLabel={t('optGroupLayout')}
-                  value={settings.groupLayout}
-                  onChange={(v) => void update('groupLayout', v)}
-                  options={[
-                    { value: 'cards', label: t('optLayoutCards') },
-                    { value: 'sidebar', label: t('optLayoutSidebar') },
-                    { value: 'grid', label: t('optLayoutGrid') },
-                    { value: 'pills', label: t('optLayoutPills') },
-                  ]}
-                />
-              </SettingRow>
+                <SettingRow label={t('optGroupLayout')} description={t('optGroupLayoutDesc')}>
+                  <SegmentedControl<GroupLayoutMode>
+                    ariaLabel={t('optGroupLayout')}
+                    value={settings.groupLayout}
+                    onChange={(v) => void update('groupLayout', v)}
+                    options={[
+                      { value: 'cards', label: t('optLayoutCards') },
+                      { value: 'sidebar', label: t('optLayoutSidebar') },
+                      { value: 'grid', label: t('optLayoutGrid') },
+                      { value: 'pills', label: t('optLayoutPills') },
+                    ]}
+                  />
+                </SettingRow>
 
-              <SettingRow
-                label={t('optDomainGranularity')}
-                description={t('optDomainGranularityDesc')}
-              >
-                <SegmentedControl<DomainGranularity>
-                  ariaLabel={t('optDomainGranularity')}
-                  value={settings.domainGranularity}
-                  onChange={(v) => void update('domainGranularity', v)}
-                  options={[
-                    { value: 'etld1', label: t('optSegEtld1') },
-                    { value: 'subdomain', label: t('optSegSubdomain') },
-                    { value: 'hostname', label: t('optSegHostname') },
-                  ]}
-                />
-              </SettingRow>
+                <SettingRow
+                  label={t('optDomainGranularity')}
+                  description={t('optDomainGranularityDesc')}
+                >
+                  <SegmentedControl<DomainGranularity>
+                    ariaLabel={t('optDomainGranularity')}
+                    value={settings.domainGranularity}
+                    onChange={(v) => void update('domainGranularity', v)}
+                    options={[
+                      { value: 'etld1', label: t('optSegEtld1') },
+                      { value: 'subdomain', label: t('optSegSubdomain') },
+                      { value: 'hostname', label: t('optSegHostname') },
+                    ]}
+                  />
+                </SettingRow>
 
-              <SettingRow
-                label={t('optHighlightSubdomain')}
-                description={t('optHighlightSubdomainDesc')}
-              >
-                <Toggle
-                  checked={settings.highlightSubdomainPrefix}
-                  onChange={(v) => void update('highlightSubdomainPrefix', v)}
+                <SettingRow
                   label={t('optHighlightSubdomain')}
-                />
-              </SettingRow>
+                  description={t('optHighlightSubdomainDesc')}
+                >
+                  <Toggle
+                    checked={settings.highlightSubdomainPrefix}
+                    onChange={(v) => void update('highlightSubdomainPrefix', v)}
+                    label={t('optHighlightSubdomain')}
+                  />
+                </SettingRow>
+              </section>
 
-              <SettingRow
-                label={t('optMinTabsToGroup')}
-                description={t('optMinTabsToGroupDesc')}
-              >
-                <Stepper
-                  ariaLabel={t('optMinTabsToGroup')}
-                  value={settings.minTabsToGroup}
-                  min={1}
-                  max={20}
-                  onChange={(v) => void update('minTabsToGroup', v)}
-                />
-              </SettingRow>
+              <section class="opt-group">
+                <SettingRow
+                  label={t('optEnableNativeGroupActions')}
+                  description={t('optEnableNativeGroupActionsDesc')}
+                >
+                  <Toggle
+                    checked={settings.enableNativeGroupActions}
+                    onChange={(v) => void update('enableNativeGroupActions', v)}
+                    label={t('optEnableNativeGroupActions')}
+                  />
+                </SettingRow>
 
-              <SettingRow label={t('optSkipGrouped')} description={t('optSkipGroupedDesc')}>
-                <Toggle
-                  checked={settings.skipGrouped}
-                  onChange={(v) => void update('skipGrouped', v)}
-                  label={t('optSkipGrouped')}
-                />
-              </SettingRow>
+                {settings.enableNativeGroupActions && (
+                  <>
+                    <SettingRow
+                      label={t('optMinTabsToGroup')}
+                      description={t('optMinTabsToGroupDesc')}
+                    >
+                      <Stepper
+                        ariaLabel={t('optMinTabsToGroup')}
+                        value={settings.minTabsToGroup}
+                        min={1}
+                        max={20}
+                        onChange={(v) => void update('minTabsToGroup', v)}
+                      />
+                    </SettingRow>
 
-              <SettingRow label={t('optSkipPinned')} description={t('optSkipPinnedDesc')}>
-                <Toggle
-                  checked={settings.skipPinned}
-                  onChange={(v) => void update('skipPinned', v)}
-                  label={t('optSkipPinned')}
-                />
-              </SettingRow>
-            </section>
+                    <SettingRow label={t('optSkipGrouped')} description={t('optSkipGroupedDesc')}>
+                      <Toggle
+                        checked={settings.skipGrouped}
+                        onChange={(v) => void update('skipGrouped', v)}
+                        label={t('optSkipGrouped')}
+                      />
+                    </SettingRow>
+
+                    <SettingRow label={t('optSkipPinned')} description={t('optSkipPinnedDesc')}>
+                      <Toggle
+                        checked={settings.skipPinned}
+                        onChange={(v) => void update('skipPinned', v)}
+                        label={t('optSkipPinned')}
+                      />
+                    </SettingRow>
+                  </>
+                )}
+
+                <SettingRow label={t('optUngroupAll')} description={t('optUngroupAllDesc')}>
+                  <button
+                    type="button"
+                    class="opt-btn-quiet"
+                    style={{
+                      borderColor: 'var(--opt-border)',
+                      backgroundColor: 'var(--opt-surface)',
+                    }}
+                    onClick={() => void handleUngroupAll()}
+                  >
+                    {t('optUngroupAllBtn')}
+                  </button>
+                </SettingRow>
+              </section>
+            </>
           )}
 
           {/* Appearance & Badges */}

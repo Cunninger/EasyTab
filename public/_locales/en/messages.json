@@ -438,5 +438,31 @@
   },
   "optShowUrlSubtitleDesc": {
     "message": "Display a subtle path suffix beside titles to tell duplicate-titled tabs apart."
+  },
+  "optEnableNativeGroupActions": {
+    "message": "Modify Chrome native Tab Groups"
+  },
+  "optEnableNativeGroupActionsDesc": {
+    "message": "Off by default: EasyTab only groups tabs visually inside the panel without changing Chrome's tab bar."
+  },
+  "optUngroupAll": {
+    "message": "Ungroup all browser tabs"
+  },
+  "optUngroupAllDesc": {
+    "message": "Remove existing Chrome Tab Group pills and restore plain tabs in the tab bar."
+  },
+  "optUngroupAllBtn": {
+    "message": "Ungroup all"
+  },
+  "toastUngroupedResult": {
+    "message": "Ungrouped $1 tab(s)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastUngroupedNone": {
+    "message": "No native tab groups to ungroup"
   }
 }

@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   minTabsToGroup: 2,
   skipGrouped: true,
   skipPinned: true,
+  enableNativeGroupActions: false,
   theme: 'system',
   accentColor: 'blue',
   glassStyle: 'frosted',
@@ -109,6 +110,10 @@ export function mergeSettings(
     minTabsToGroup: clampInt(input.minTabsToGroup, 1, 20, DEFAULT_SETTINGS.minTabsToGroup),
     skipGrouped: pickBoolean(input.skipGrouped, DEFAULT_SETTINGS.skipGrouped),
     skipPinned: pickBoolean(input.skipPinned, DEFAULT_SETTINGS.skipPinned),
+    enableNativeGroupActions: pickBoolean(
+      input.enableNativeGroupActions,
+      DEFAULT_SETTINGS.enableNativeGroupActions,
+    ),
     theme: pickEnum(input.theme, VALID_THEME, DEFAULT_SETTINGS.theme),
     accentColor: pickEnum(input.accentColor, VALID_ACCENT, DEFAULT_SETTINGS.accentColor),
     glassStyle: pickEnum(input.glassStyle, VALID_GLASS, DEFAULT_SETTINGS.glassStyle),

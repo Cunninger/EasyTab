@@ -269,9 +269,11 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
               </span>
             ))}
           </div>
-          <span class="rounded-[5px] bg-[var(--et-accent-fill)] px-[6px] py-[2px] text-[9px] font-medium text-[var(--et-accent)]">
-            {t('actionAutoGroupDomains')}
-          </span>
+          {settings.enableNativeGroupActions && (
+            <span class="rounded-[5px] bg-[var(--et-accent-fill)] px-[6px] py-[2px] text-[9px] font-medium text-[var(--et-accent)]">
+              {t('actionAutoGroupDomains')}
+            </span>
+          )}
         </div>
 
         {isGrouped && layout === 'pills' && (

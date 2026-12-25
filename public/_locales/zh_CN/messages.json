@@ -438,5 +438,31 @@
   },
   "optShowUrlSubtitleDesc": {
     "message": "在标题旁显示精简路径，方便区分多个同名页面。"
+  },
+  "optEnableNativeGroupActions": {
+    "message": "允许修改 Chrome 原生标签组"
+  },
+  "optEnableNativeGroupActionsDesc": {
+    "message": "默认关闭：仅在 EasyTab 面板内视觉分组，不改动浏览器顶部标签栏；开启后可一键按域名写入原生组。"
+  },
+  "optUngroupAll": {
+    "message": "一键解散原生标签组"
+  },
+  "optUngroupAllDesc": {
+    "message": "清除当前浏览器标签栏里的彩色原生标签组，恢复普通标签样式。"
+  },
+  "optUngroupAllBtn": {
+    "message": "解散全部组"
+  },
+  "toastUngroupedResult": {
+    "message": "已解散 $1 个标签页的原生分组",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastUngroupedNone": {
+    "message": "当前没有需要解散的原生标签组"
   }
 }

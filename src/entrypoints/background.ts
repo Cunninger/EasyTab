@@ -451,6 +451,17 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
       return { closedCount: ids.length, snapshot: await buildSnapshot() };
     }
 
+    case 'UNGROUP_ALL_TABS': {
+      const snapshot = await buildSnapshot();
+      const groupedIds = snapshot.tabs
+        .filter((t) => t.groupId !== -1)
+        .map((t) => t.id);
+      if (groupedIds.length > 0) {
+        await chrome.tabs.ungroup(groupedIds as [number, ...number[]]);
+      }
+      return { ungroupedCount: groupedIds.length, snapshot: await buildSnapshot() };
+    }
+
     case 'GET_SETTINGS':
       return readSettings();
 

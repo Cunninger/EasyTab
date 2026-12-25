@@ -13,6 +13,7 @@ interface TabRowProps {
   showQuickNumbers: boolean;
   multiWindow: boolean;
   hideGroupPill?: boolean;
+  showGroupAction?: boolean;
   settings: EasyTabSettings;
   onSelect: () => void;
   onActivate: () => void;
@@ -50,6 +51,7 @@ export function TabRow({
   showQuickNumbers,
   multiWindow,
   hideGroupPill,
+  showGroupAction = false,
   settings,
   onSelect,
   onActivate,
@@ -150,19 +152,21 @@ export function TabRow({
             selected ? 'flex' : 'hidden group-hover:flex'
           }`}
         >
-          <button
-            type="button"
-            onClick={(e) => stopAndRun(e, onOpenGroupMenu)}
-            title={t('actionManageGroup')}
-            aria-label={t('actionManageGroup')}
-            class="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
-          >
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-              <rect x="2" y="3" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-              <rect x="9" y="3" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-              <rect x="2" y="9" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-            </svg>
-          </button>
+          {showGroupAction && (
+            <button
+              type="button"
+              onClick={(e) => stopAndRun(e, onOpenGroupMenu)}
+              title={t('actionManageGroup')}
+              aria-label={t('actionManageGroup')}
+              class="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                <rect x="2" y="3" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
+                <rect x="9" y="3" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
+                <rect x="2" y="9" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
+              </svg>
+            </button>
+          )}
 
           <button
             type="button"
