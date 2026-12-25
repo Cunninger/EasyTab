@@ -654,5 +654,65 @@
   },
   "actionRestoreTab": {
     "message": "恢复"
+  },
+  "actionCloseDuplicates": {
+    "message": "去重 $1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionCloseDuplicatesTitle": {
+    "message": "一键清理 $1 个重复标签页（保留当前或最新访问项，可按 ⌘Z 撤回）",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "badgeDuplicate": {
+    "message": "重复"
+  },
+  "toastClosedDuplicates": {
+    "message": "已清理 $1 个重复标签页",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "footerDedup": {
+    "message": "去重"
+  },
+  "actionToggleLivePeekOn": {
+    "message": "背后实时窥视：已开启（点击关闭）"
+  },
+  "actionToggleLivePeekOff": {
+    "message": "背后实时窥视：已关闭（点击开启）"
+  },
+  "toastLivePeekEnabled": {
+    "message": "已开启背后实时窥视"
+  },
+  "toastLivePeekDisabled": {
+    "message": "已关闭背后实时窥视"
+  },
+  "optAdvancedGroupingTitle": {
+    "message": "进阶交互与 Chrome 原生标签组"
+  },
+  "optAdvancedGroupingSummary": {
+    "message": "悬停切组、二级前缀高亮、顶部原生标签栏同步"
+  },
+  "optAdvancedAppearanceTitle": {
+    "message": "列表细节与角标显示"
+  },
+  "optAdvancedAppearanceSummary": {
+    "message": "搜索栏、URL 路径提示、侧栏宽度与窗口/数字角标"
+  },
+  "optAdvancedPeekTitle": {
+    "message": "实时窥视进阶调校"
+  },
+  "optAdvancedPeekSummary": {
+    "message": "触发时机、悬停灵敏度、休眠保护与三段式退雾曲线"
   }
 }

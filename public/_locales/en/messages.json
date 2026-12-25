@@ -654,5 +654,65 @@
   },
   "actionRestoreTab": {
     "message": "Restore"
+  },
+  "actionCloseDuplicates": {
+    "message": "Dedup $1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionCloseDuplicatesTitle": {
+    "message": "Close $1 duplicate tab(s) (keeps active or most recent tab, Undo with ⌘Z)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "badgeDuplicate": {
+    "message": "Dup"
+  },
+  "toastClosedDuplicates": {
+    "message": "Closed $1 duplicate tab(s)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "footerDedup": {
+    "message": "Dedup"
+  },
+  "actionToggleLivePeekOn": {
+    "message": "Live Peek: On (click to turn off)"
+  },
+  "actionToggleLivePeekOff": {
+    "message": "Live Peek: Off (click to turn on)"
+  },
+  "toastLivePeekEnabled": {
+    "message": "Live Peek enabled"
+  },
+  "toastLivePeekDisabled": {
+    "message": "Live Peek disabled"
+  },
+  "optAdvancedGroupingTitle": {
+    "message": "Advanced interactions & native Tab Groups"
+  },
+  "optAdvancedGroupingSummary": {
+    "message": "Hover-to-switch, subdomain prefix emphasis, and Chrome tab bar sync"
+  },
+  "optAdvancedAppearanceTitle": {
+    "message": "Row details & badges"
+  },
+  "optAdvancedAppearanceSummary": {
+    "message": "Search bar, URL path hint, sidebar width, and row badges"
+  },
+  "optAdvancedPeekTitle": {
+    "message": "Fine-tune Live Peek & progressive clear"
+  },
+  "optAdvancedPeekSummary": {
+    "message": "Trigger mode, hover sensitivity, sleeping tab guard, and 3-stage clear curve"
   }
 }

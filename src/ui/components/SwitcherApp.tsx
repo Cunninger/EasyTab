@@ -1,25 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, DEFAULT_SHORTCUT } from '../../core/defaults';
-import { formatCompactUrlPath, splitDomainDisplay } from '../../core/domain';
+import { splitDomainDisplay } from '../../core/domain';
+import { analyzeDuplicateTabs } from '../../core/duplicates';
 import { buildGroupedSections } from '../../core/grouping';
 import { t } from '../../core/i18n';
 import { getInitialSelectionIndex } from '../../core/mru';
-import {
-  buildGhostStyleVars,
-  computePeekOverlayWidth,
-  getPeekHoverDelayMs,
-  hasPointerMovedBeyondThreshold,
-} from '../../core/peek';
+import { buildGhostStyleVars, computePeekOverlayWidth } from '../../core/peek';
 import { filterAndRankTabs, filterRecentlyClosed } from '../../core/search';
-import { formatAltShortcut } from '../../core/shortcut';
 import type {
   ChromeGroupColor,
   DomainAutoGroupResult,
   DomainGranularity,
+  EasyTabSettings,
   GroupLayoutMode,
   HostMode,
   OverlayPeekState,
-  OverlayPeekTransferResult,
+  PeekDockMode,
   RecentlyClosedItem,
   SwitcherSnapshot,
   TabGroupInfo,
@@ -29,32 +25,17 @@ import type {
 } from '../../core/types';
 import { sendRuntimeMessage } from '../api';
 import { useKeyboardNav } from '../hooks/useKeyboardNav';
+import { useLivePeekController } from '../hooks/useLivePeekController';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
-import { GroupHeader, isValidFaviconUrl } from './GroupHeader';
+import { GroupHeader } from './GroupHeader';
 import { GroupMenu } from './GroupMenu';
-import { HighlightText } from './HighlightText';
+import { RecentlyClosedSection } from './RecentlyClosedSection';
+import { SwitcherFooter } from './SwitcherFooter';
+import { layoutLabel, sectionFavicon, SwitcherToolbar } from './SwitcherToolbar';
 import { TabRow } from './TabRow';
 
 const VIEW_MODES: readonly ViewMode[] = ['mru', 'tabGroups', 'window', 'domain'];
 const LAYOUT_MODES: readonly GroupLayoutMode[] = ['cards', 'sidebar', 'grid', 'pills'];
-
-function sectionFavicon(section: TabSection): string | undefined {
-  if (section.kind !== 'domain') return undefined;
-  return section.tabs.find((item) => isValidFaviconUrl(item.favIconUrl))?.favIconUrl;
-}
-
-function layoutLabel(mode: GroupLayoutMode): string {
-  switch (mode) {
-    case 'cards':
-      return t('optLayoutCards');
-    case 'sidebar':
-      return t('optLayoutSidebar');
-    case 'grid':
-      return t('optLayoutGrid');
-    case 'pills':
-      return t('optLayoutPills');
-  }
-}
 
 function computeOverlayWidth(
   isGroupedView: boolean,
@@ -71,18 +52,10 @@ function computeOverlayWidth(
     if (panelSize === 'wide') return '960px';
     return '840px';
   }
-  // grid
   if (panelSize === 'compact') return '780px';
   if (panelSize === 'wide') return '1020px';
   return '880px';
 }
-
-type PeekBannerState =
-  | { kind: 'idle' }
-  | { kind: 'peeking'; tab: TabItem }
-  | { kind: 'skipped-discarded'; tab: TabItem }
-  | { kind: 'skipped-restricted'; tab: TabItem }
-  | { kind: 'skipped-cross-window'; tab: TabItem };
 
 interface SwitcherAppProps {
   hostMode: HostMode;
@@ -90,6 +63,7 @@ interface SwitcherAppProps {
   stepSignal?: number;
   restoreState?: OverlayPeekState;
   initialSnapshot?: SwitcherSnapshot;
+  onPeekModeChange?: (enabled: boolean, dock: PeekDockMode) => void;
   onRequestClose: (reason?: 'confirm' | 'cancel' | 'backdrop') => void;
 }
 
@@ -99,10 +73,9 @@ export function SwitcherApp({
   stepSignal = 0,
   restoreState,
   initialSnapshot,
+  onPeekModeChange,
   onRequestClose,
 }: SwitcherAppProps) {
-  const isOverlayPeek = peekMode && hostMode === 'overlay';
-
   const [snapshot, setSnapshot] = useState<SwitcherSnapshot | null>(initialSnapshot ?? null);
   const [viewMode, setViewMode] = useState<ViewMode>(
     restoreState?.viewMode ??
@@ -134,14 +107,6 @@ export function SwitcherApp({
   const [viewInitialized, setViewInitialized] = useState(
     Boolean(initialSnapshot || restoreState),
   );
-  const [peekBanner, setPeekBanner] = useState<PeekBannerState>(() => {
-    if (restoreState?.activePeekTabId !== null && restoreState?.activePeekTabId !== undefined) {
-      const matched = initialSnapshot?.tabs.find((item) => item.id === restoreState.activePeekTabId);
-      if (matched) return { kind: 'peeking', tab: matched };
-    }
-    return { kind: 'idle' };
-  });
-  const [ghostActive, setGhostActive] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -150,24 +115,11 @@ export function SwitcherApp({
   const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
   const toastTimerRef = useRef<number | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
-  const peekTimerRef = useRef<number | null>(null);
-  const ghostTimerRef = useRef<number | null>(null);
-  const ghostActiveRef = useRef(false);
-  const lastPointerRef = useRef<{ x: number; y: number } | null>(restoreState?.pointer ?? null);
-  const ghostOriginPointerRef = useRef<{ x: number; y: number } | null>(
-    restoreState?.pointer ?? null,
-  );
-  const lastPeekedTabIdRef = useRef<number | null>(restoreState?.activePeekTabId ?? null);
-  const hasPeekActivityRef = useRef<boolean>(
-    restoreState?.activePeekTabId !== null && restoreState?.activePeekTabId !== undefined,
-  );
   const hasUserNavigatedRef = useRef(false);
   const lastStepSignalRef = useRef(stepSignal);
   const prevViewModeRef = useRef<ViewMode>(viewMode);
   const prevQueryRef = useRef<string>(query);
   const skipInitialScrollIntoViewRef = useRef(Boolean(restoreState));
-
-  ghostActiveRef.current = ghostActive;
 
   const settings = snapshot?.settings ?? DEFAULT_SETTINGS;
   const nativeGroupEnabled = settings.enableNativeGroupActions;
@@ -227,53 +179,6 @@ export function SwitcherApp({
     }
   }, [showToast, viewInitialized]);
 
-  const cancelGhostTimer = useCallback(() => {
-    if (ghostTimerRef.current !== null) {
-      window.clearTimeout(ghostTimerRef.current);
-      ghostTimerRef.current = null;
-    }
-  }, []);
-
-  const wakeFromGhost = useCallback(() => {
-    cancelGhostTimer();
-    if (ghostActiveRef.current) {
-      setGhostActive(false);
-      ghostOriginPointerRef.current = null;
-    }
-  }, [cancelGhostTimer]);
-
-  const scheduleAutoGhost = useCallback(() => {
-    if (
-      !isOverlayPeek ||
-      !settings.peekAutoGhost ||
-      groupMenuTab !== null ||
-      !hasPeekActivityRef.current
-    ) {
-      return;
-    }
-    cancelGhostTimer();
-    ghostTimerRef.current = window.setTimeout(() => {
-      ghostTimerRef.current = null;
-      if (lastPointerRef.current) {
-        ghostOriginPointerRef.current = { ...lastPointerRef.current };
-      }
-      setGhostActive(true);
-    }, settings.peekGhostDelayMs);
-  }, [
-    isOverlayPeek,
-    settings.peekAutoGhost,
-    settings.peekGhostDelayMs,
-    groupMenuTab,
-    cancelGhostTimer,
-  ]);
-
-  const handleUserActivity = useCallback(() => {
-    wakeFromGhost();
-    if (hasPeekActivityRef.current) {
-      scheduleAutoGhost();
-    }
-  }, [wakeFromGhost, scheduleAutoGhost]);
-
   useLayoutEffect(() => {
     if (!restoreState) return;
     if (sidebarScrollRef.current && restoreState.sidebarScrollTop > 0) {
@@ -288,9 +193,6 @@ export function SwitcherApp({
     if (!initialSnapshot) {
       void loadSnapshot();
     }
-    if (restoreState?.activePeekTabId !== null && restoreState?.activePeekTabId !== undefined) {
-      scheduleAutoGhost();
-    }
     const timer = window.setTimeout(() => {
       if (
         settings.showSearchBar &&
@@ -302,7 +204,6 @@ export function SwitcherApp({
       }
     }, 10);
 
-    // Live sync when tabs/titles/groups change while panel is open
     const handleLiveMessage = (msg: { type?: string } | undefined) => {
       if (msg?.type === 'SNAPSHOT_UPDATED') {
         void sendRuntimeMessage<SwitcherSnapshot>({ type: 'GET_SNAPSHOT' })
@@ -328,133 +229,129 @@ export function SwitcherApp({
       if (hoverTimerRef.current !== null) {
         window.clearTimeout(hoverTimerRef.current);
       }
-      if (peekTimerRef.current !== null) {
-        window.clearTimeout(peekTimerRef.current);
-      }
-      if (ghostTimerRef.current !== null) {
-        window.clearTimeout(ghostTimerRef.current);
-      }
     };
   }, []);
 
-  const cancelPendingPeek = useCallback(() => {
-    if (peekTimerRef.current !== null) {
-      window.clearTimeout(peekTimerRef.current);
-      peekTimerRef.current = null;
+  const groupsById = useMemo(() => {
+    const map = new Map<number, TabGroupInfo>();
+    snapshot?.groups.forEach((g) => map.set(g.id, g));
+    return map;
+  }, [snapshot?.groups]);
+
+  const duplicateAnalysis = useMemo(
+    () =>
+      snapshot
+        ? analyzeDuplicateTabs(snapshot.tabs, snapshot.activeTabId)
+        : {
+            closableTabIds: [] as number[],
+            duplicateTabIdSet: new Set<number>(),
+            duplicateGroupCount: 0,
+          },
+    [snapshot],
+  );
+
+  const filteredTabs = useMemo(() => {
+    if (!snapshot) return [];
+    return filterAndRankTabs(snapshot.tabs, groupsById, query);
+  }, [snapshot, groupsById, query]);
+
+  const isGroupedView = viewMode !== 'mru';
+
+  const sections = useMemo(() => {
+    if (!snapshot) return [];
+    return buildGroupedSections(
+      filteredTabs,
+      snapshot.groups,
+      snapshot.windows,
+      viewMode,
+      domainGranularity,
+      {
+        ungrouped: t('groupUngrouped'),
+        internal: t('groupInternal'),
+        untitledGroup: t('groupUntitled'),
+        windowTitle: (index) => t('groupWindowTitle', String(index)),
+      },
+    );
+  }, [snapshot, filteredTabs, viewMode, domainGranularity]);
+
+  useEffect(() => {
+    if (prevViewModeRef.current !== viewMode) {
+      prevViewModeRef.current = viewMode;
+      setSelectedSectionId(null);
     }
+  }, [viewMode]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    if (selectedSectionId && !sections.some((s) => s.id === selectedSectionId)) {
+      setSelectedSectionId(null);
+    }
+  }, [snapshot, sections, selectedSectionId]);
+
+  const isSearching = query.trim().length > 0;
+  const matchedClosed = useMemo<RecentlyClosedItem[]>(() => {
+    if (!isSearching || !snapshot?.recentlyClosed) return [];
+    return filterRecentlyClosed(snapshot.recentlyClosed, query, 5);
+  }, [isSearching, snapshot?.recentlyClosed, query]);
+
+  const usesSectionFilter =
+    isGroupedView && (groupLayout === 'sidebar' || groupLayout === 'pills') && !isSearching;
+
+  const displayedSections = useMemo(() => {
+    if (usesSectionFilter && selectedSectionId) {
+      return sections.filter((s) => s.id === selectedSectionId);
+    }
+    return sections;
+  }, [sections, usesSectionFilter, selectedSectionId]);
+
+  const visibleTabs = useMemo(() => {
+    const out: TabItem[] = [];
+    for (const section of displayedSections) {
+      const isCollapsed = !isSearching && Boolean(collapsedSections[section.id]);
+      if (!isCollapsed) {
+        out.push(...section.tabs);
+      }
+    }
+    return out;
+  }, [displayedSections, collapsedSections, isSearching]);
+
+  const selectIndexIfChanged = useCallback((idx: number) => {
+    setSelectedIndex((prev) => (prev === idx ? prev : idx));
   }, []);
 
-  const schedulePeekTab = useCallback(
-    (tab: TabItem, delayMs: number, explicitIndex?: number) => {
-      cancelPendingPeek();
-      if (tab.id === lastPeekedTabIdRef.current) {
-        if (isOverlayPeek) scheduleAutoGhost();
-        return;
-      }
-      if (settings.peekSkipDiscarded && tab.discarded) {
-        wakeFromGhost();
-        setPeekBanner({ kind: 'skipped-discarded', tab });
-        return;
-      }
-      peekTimerRef.current = window.setTimeout(() => {
-        peekTimerRef.current = null;
-        if (isOverlayPeek) {
-          const live = liveOverlayStateRef.current;
-          const state: OverlayPeekState = {
-            viewMode: live.viewMode,
-            groupLayout: live.groupLayout,
-            domainGranularity: live.domainGranularity,
-            selectedSectionId: live.selectedSectionId,
-            query: live.query,
-            selectedIndex: explicitIndex ?? live.selectedIndex,
-            collapsedSections: live.collapsedSections,
-            sidebarScrollTop: sidebarScrollRef.current?.scrollTop ?? 0,
-            listScrollTop: listScrollRef.current?.scrollTop ?? 0,
-            activePeekTabId: tab.id,
-            dock: live.dock,
-            pointer: lastPointerRef.current,
-          };
-          void sendRuntimeMessage<OverlayPeekTransferResult>({
-            type: 'PEEK_OVERLAY_TAB',
-            tabId: tab.id,
-            windowId: tab.windowId,
-            state,
-          })
-            .then((res) => {
-              if (!res.ok) {
-                wakeFromGhost();
-                if (res.reason === 'restricted') {
-                  setPeekBanner({ kind: 'skipped-restricted', tab });
-                } else if (res.reason === 'cross-window') {
-                  setPeekBanner({ kind: 'skipped-cross-window', tab });
-                }
-                return;
-              }
-              lastPeekedTabIdRef.current = tab.id;
-              setPeekBanner({ kind: 'peeking', tab });
-              scheduleAutoGhost();
-            })
-            .catch(() => {});
-          return;
-        }
+  const handleSettingsUpdated = useCallback((nextSettings: EasyTabSettings) => {
+    setSnapshot((prev) => (prev ? { ...prev, settings: nextSettings } : prev));
+  }, []);
 
-        lastPeekedTabIdRef.current = tab.id;
-        setPeekBanner({ kind: 'peeking', tab });
-        void sendRuntimeMessage({
-          type: 'PEEK_TAB',
-          tabId: tab.id,
-          windowId: tab.windowId,
-        }).catch(() => {});
-      }, delayMs);
-    },
-    [
-      cancelPendingPeek,
-      isOverlayPeek,
-      settings.peekSkipDiscarded,
-      scheduleAutoGhost,
-      wakeFromGhost,
-    ],
-  );
-
-  const handleRowHoverEnter = useCallback(
-    (tab: TabItem, flatIndex: number) => {
-      setSelectedIndex((prev) => (prev === flatIndex ? prev : flatIndex));
-      if (!peekMode) return;
-      hasPeekActivityRef.current = true;
-      schedulePeekTab(tab, getPeekHoverDelayMs(settings.peekDelay), flatIndex);
-    },
-    [peekMode, schedulePeekTab, settings.peekDelay],
-  );
-
-  const handleRowHoverLeave = useCallback(() => {
-    if (peekMode) {
-      cancelPendingPeek();
-    }
-  }, [peekMode, cancelPendingPeek]);
-
-  const handlePanelMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isOverlayPeek) return;
-      const current = { x: e.clientX, y: e.clientY };
-      if (ghostActiveRef.current) {
-        if (
-          !ghostOriginPointerRef.current ||
-          hasPointerMovedBeyondThreshold(ghostOriginPointerRef.current, current, 8)
-        ) {
-          wakeFromGhost();
-          scheduleAutoGhost();
-        }
-      } else if (
-        hasPeekActivityRef.current &&
-        (!lastPointerRef.current ||
-          hasPointerMovedBeyondThreshold(lastPointerRef.current, current, 6))
-      ) {
-        scheduleAutoGhost();
-      }
-      lastPointerRef.current = current;
-    },
-    [isOverlayPeek, wakeFromGhost, scheduleAutoGhost],
-  );
+  const {
+    activePeekMode,
+    isOverlayPeek,
+    peekBanner,
+    ghostActive,
+    cancelPendingPeek,
+    handleRowHoverEnter,
+    handleRowHoverLeave,
+    handlePanelMouseMove,
+    handleUserActivity,
+    toggleLivePeek,
+  } = useLivePeekController({
+    hostMode,
+    initialPeekMode: peekMode,
+    restoreState,
+    initialSnapshot,
+    settings,
+    paused: groupMenuTab !== null,
+    hasUserNavigatedRef,
+    visibleTabs,
+    selectedIndex,
+    liveOverlayStateRef,
+    sidebarScrollRef,
+    listScrollRef,
+    onSelectIndex: selectIndexIfChanged,
+    onSettingsUpdated: handleSettingsUpdated,
+    onHostPeekModeChange: onPeekModeChange,
+    showToast,
+  });
 
   const cancelSidebarHover = useCallback(() => {
     if (hoverTimerRef.current !== null) {
@@ -484,76 +381,6 @@ export function SwitcherApp({
     },
     [settings.sidebarHoverSwitch, selectedSectionId, cancelSidebarHover],
   );
-
-  useEffect(() => {
-    if (prevViewModeRef.current !== viewMode) {
-      prevViewModeRef.current = viewMode;
-      setSelectedSectionId(null);
-    }
-  }, [viewMode]);
-
-  const groupsById = useMemo(() => {
-    const map = new Map<number, TabGroupInfo>();
-    snapshot?.groups.forEach((g) => map.set(g.id, g));
-    return map;
-  }, [snapshot?.groups]);
-
-  const filteredTabs = useMemo(() => {
-    if (!snapshot) return [];
-    return filterAndRankTabs(snapshot.tabs, groupsById, query);
-  }, [snapshot, groupsById, query]);
-
-  const isGroupedView = viewMode !== 'mru';
-
-  const sections = useMemo(() => {
-    if (!snapshot) return [];
-    return buildGroupedSections(
-      filteredTabs,
-      snapshot.groups,
-      snapshot.windows,
-      viewMode,
-      domainGranularity,
-      {
-        ungrouped: t('groupUngrouped'),
-        internal: t('groupInternal'),
-        untitledGroup: t('groupUntitled'),
-        windowTitle: (index) => t('groupWindowTitle', String(index)),
-      },
-    );
-  }, [snapshot, filteredTabs, viewMode, domainGranularity]);
-
-  useEffect(() => {
-    if (!snapshot) return;
-    if (selectedSectionId && !sections.some((s) => s.id === selectedSectionId)) {
-      setSelectedSectionId(null);
-    }
-  }, [snapshot, sections, selectedSectionId]);
-
-  const isSearching = query.trim().length > 0;
-  const matchedClosed = useMemo<RecentlyClosedItem[]>(() => {
-    if (!isSearching || !snapshot?.recentlyClosed) return [];
-    return filterRecentlyClosed(snapshot.recentlyClosed, query, 5);
-  }, [isSearching, snapshot?.recentlyClosed, query]);
-  const usesSectionFilter =
-    isGroupedView && (groupLayout === 'sidebar' || groupLayout === 'pills') && !isSearching;
-
-  const displayedSections = useMemo(() => {
-    if (usesSectionFilter && selectedSectionId) {
-      return sections.filter((s) => s.id === selectedSectionId);
-    }
-    return sections;
-  }, [sections, usesSectionFilter, selectedSectionId]);
-
-  const visibleTabs = useMemo(() => {
-    const out: TabItem[] = [];
-    for (const section of displayedSections) {
-      const isCollapsed = !isSearching && Boolean(collapsedSections[section.id]);
-      if (!isCollapsed) {
-        out.push(...section.tabs);
-      }
-    }
-    return out;
-  }, [displayedSections, collapsedSections, isSearching]);
 
   const initialSelectedRef = useRef(Boolean(restoreState));
   useEffect(() => {
@@ -595,30 +422,6 @@ export function SwitcherApp({
       setSelectedIndex((prev) => (prev + 1) % visibleTabs.length);
     }
   }, [stepSignal, visibleTabs.length]);
-
-  useEffect(() => {
-    if (
-      !peekMode ||
-      settings.previewTrigger !== 'hover-and-keyboard' ||
-      !hasUserNavigatedRef.current ||
-      groupMenuTab !== null
-    ) {
-      return;
-    }
-    const tab = visibleTabs[selectedIndex];
-    if (tab) {
-      hasPeekActivityRef.current = true;
-      schedulePeekTab(tab, Math.min(70, getPeekHoverDelayMs(settings.peekDelay)), selectedIndex);
-    }
-  }, [
-    peekMode,
-    settings.previewTrigger,
-    settings.peekDelay,
-    groupMenuTab,
-    visibleTabs,
-    selectedIndex,
-    schedulePeekTab,
-  ]);
 
   useEffect(() => {
     if (skipInitialScrollIntoViewRef.current) {
@@ -669,18 +472,23 @@ export function SwitcherApp({
   );
 
   const closeTabs = useCallback(
-    async (tabIds: number[], _isGroup = false) => {
+    async (tabIds: number[], toastKey: 'toastClosedGroup' | 'toastClosedDuplicates' = 'toastClosedGroup') => {
       if (tabIds.length === 0) return;
       try {
         const next = await sendRuntimeMessage<SwitcherSnapshot>({ type: 'CLOSE_TABS', tabIds });
         setSnapshot(next);
-        showToast(t('toastClosedGroup', String(tabIds.length)), tabIds.length);
+        showToast(t(toastKey, String(tabIds.length)), tabIds.length);
       } catch (err) {
         showToast(t('toastError', err instanceof Error ? err.message : String(err)));
       }
     },
     [showToast],
   );
+
+  const handleCloseDuplicates = useCallback(() => {
+    if (duplicateAnalysis.closableTabIds.length === 0) return;
+    void closeTabs(duplicateAnalysis.closableTabIds, 'toastClosedDuplicates');
+  }, [duplicateAnalysis.closableTabIds, closeTabs]);
 
   const handleUndoClose = useCallback(async () => {
     if (undoCount <= 0) return;
@@ -874,6 +682,7 @@ export function SwitcherApp({
     itemCount: visibleTabs.length,
     searchFocused,
     canUndoClose: undoCount > 0,
+    canCloseDuplicates: duplicateAnalysis.closableTabIds.length > 0,
     onMove: moveSelection,
     onConfirm: confirmSelected,
     onCancel: () => {
@@ -886,6 +695,8 @@ export function SwitcherApp({
       if (tab) void closeTabs([tab.id]);
     },
     onUndoClose: () => void handleUndoClose(),
+    onCloseDuplicates: handleCloseDuplicates,
+    onToggleLivePeek: () => void toggleLivePeek(),
     onToggleMuteSelected: () => {
       const tab = visibleTabs[selectedIndex];
       if (tab) void toggleMute(tab);
@@ -906,19 +717,6 @@ export function SwitcherApp({
     },
   });
 
-  const viewLabel = (mode: ViewMode): string => {
-    switch (mode) {
-      case 'mru':
-        return t('viewMru');
-      case 'tabGroups':
-        return t('viewTabGroups');
-      case 'window':
-        return t('viewWindow');
-      case 'domain':
-        return t('viewDomain');
-    }
-  };
-
   const multiWindow = (snapshot?.windows.length ?? 0) > 1;
   const isHoldReleaseActive = hostMode === 'overlay' && settings.triggerMode === 'hold-release';
 
@@ -936,7 +734,7 @@ export function SwitcherApp({
   const sidebarWidthPx =
     hostMode === 'popup'
       ? Math.min(settings.sidebarWidth, 190)
-      : peekMode && !isCenteredOverlayPeek
+      : activePeekMode && !isCenteredOverlayPeek
         ? Math.min(settings.sidebarWidth, 200)
         : settings.sidebarWidth;
 
@@ -1009,11 +807,7 @@ export function SwitcherApp({
             section.kind === 'nativeGroup' && section.nativeGroupId !== undefined
               ? () => void closeNativeGroup(section.nativeGroupId!)
               : section.kind === 'domain'
-                ? () =>
-                    void closeTabs(
-                      section.tabs.map((item) => item.id),
-                      true,
-                    )
+                ? () => void closeTabs(section.tabs.map((item) => item.id))
                 : undefined
           }
         />
@@ -1042,6 +836,7 @@ export function SwitcherApp({
                   selected={isSelected}
                   quickNumber={quickNumber}
                   highlightQuery={isSearching ? query : undefined}
+                  isDuplicate={duplicateAnalysis.duplicateTabIdSet.has(tab.id)}
                   showWindowBadge={settings.showWindowBadge}
                   showGroupBadge={settings.showGroupBadge}
                   showQuickNumbers={settings.showQuickNumbers}
@@ -1069,78 +864,6 @@ export function SwitcherApp({
     );
   };
 
-  const renderRecentlyClosedBlock = () => {
-    if (!isSearching || matchedClosed.length === 0) return null;
-    return (
-      <div class="et-group-card mt-[8px] flex flex-col" data-grp-accent="grey" data-bar="left">
-        <div class="flex h-[28px] items-center justify-between border-b border-[var(--et-divider)] bg-[var(--et-card-header-bg)] px-[10px] text-[11px] font-semibold text-[var(--et-text-muted)]">
-          <span>{t('recentlyClosedTitle')}</span>
-          <span class="rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[0.5px] text-[10px] tabular-nums">
-            {matchedClosed.length}
-          </span>
-        </div>
-        <div class="flex flex-col p-[5px]" style={{ gap: 'var(--et-row-gap)' }}>
-          {matchedClosed.map((item) => {
-            const pathHint = formatCompactUrlPath(item.url);
-            const hasFav = isValidFaviconUrl(item.favIconUrl);
-            return (
-              <button
-                key={item.sessionId}
-                type="button"
-                onClick={() => void handleRestoreClosedSession(item.sessionId)}
-                style={{
-                  height: 'var(--et-row-height)',
-                  paddingLeft: 'var(--et-row-px)',
-                  paddingRight: 'var(--et-row-px)',
-                }}
-                class="flex w-full items-center justify-between gap-[8px] rounded-[8px] border border-transparent bg-transparent text-left transition-colors hover:bg-[var(--et-surface-hover)] cursor-pointer"
-              >
-                <div class="flex min-w-0 flex-1 items-center gap-[9px] opacity-80">
-                  <div
-                    style={{ width: 'var(--et-icon-size)', height: 'var(--et-icon-size)' }}
-                    class="flex shrink-0 items-center justify-center overflow-hidden rounded-[4px]"
-                  >
-                    {hasFav ? (
-                      <img
-                        src={item.favIconUrl}
-                        alt=""
-                        width={16}
-                        height={16}
-                        class="h-full w-full object-contain"
-                      />
-                    ) : (
-                      <span class="text-[11px] text-[var(--et-text-faint)]">↺</span>
-                    )}
-                  </div>
-                  <div class="flex min-w-0 flex-1 items-baseline gap-[8px]">
-                    <span
-                      style={{ fontSize: 'var(--et-font-row)' }}
-                      class="truncate font-medium text-[var(--et-text)]"
-                      title={item.title}
-                    >
-                      <HighlightText text={item.title} query={query} />
-                    </span>
-                    {pathHint && (
-                      <span
-                        class="max-w-[180px] shrink-0 truncate text-[11px] text-[var(--et-text-faint)]"
-                        title={item.url}
-                      >
-                        <HighlightText text={pathHint} query={query} allowFuzzy={false} />
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <span class="shrink-0 rounded-[5px] bg-[var(--et-accent-fill)] px-[7px] py-[1.5px] text-[10px] font-semibold text-[var(--et-accent)]">
-                  {t('actionRestoreTab')}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
   const renderMruRows = () => (
     <div
       ref={listScrollRef}
@@ -1162,6 +885,7 @@ export function SwitcherApp({
             selected={isSelected}
             quickNumber={quickNumber}
             highlightQuery={isSearching ? query : undefined}
+            isDuplicate={duplicateAnalysis.duplicateTabIdSet.has(tab.id)}
             showWindowBadge={settings.showWindowBadge}
             showGroupBadge={settings.showGroupBadge}
             showQuickNumbers={settings.showQuickNumbers}
@@ -1182,7 +906,13 @@ export function SwitcherApp({
           />
         );
       })}
-      {renderRecentlyClosedBlock()}
+      {isSearching && (
+        <RecentlyClosedSection
+          items={matchedClosed}
+          query={query}
+          onRestoreSession={(sid) => void handleRestoreClosedSession(sid)}
+        />
+      )}
     </div>
   );
 
@@ -1228,316 +958,71 @@ export function SwitcherApp({
           : 'h-screen w-full bg-[var(--et-panel-bg)]'
       }`}
     >
-      {/* Live Peek dynamic status bar + one-click restore */}
-      {peekMode && (
-        <div
-          class={`et-ghost-fade relative shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[5px] text-[11px] font-medium ${
-            isSkippedBanner
-              ? 'bg-[var(--et-surface-subtle)] text-[var(--et-text-muted)]'
-              : 'bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
-          }`}
-        >
-          <div class="flex min-w-0 flex-1 items-center gap-[6px]">
-            <span
-              class={`h-[6px] w-[6px] shrink-0 rounded-full ${
-                isSkippedBanner ? 'bg-[var(--et-text-faint)]' : 'bg-[var(--et-accent)]'
-              }`}
-            />
-            <span class="truncate" title={peekBannerText}>
-              {peekBannerText}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              cancelPendingPeek();
-              onRequestClose('cancel');
-            }}
-            class="shrink-0 rounded-[5px] border border-[var(--et-accent-ring)] bg-[var(--et-panel-bg)] px-[7px] py-[1.5px] text-[10px] font-semibold text-[var(--et-accent)] transition-colors hover:bg-[var(--et-accent)] hover:text-white"
-          >
-            {t('peekRestoreBtn')}
-          </button>
-          {isOverlayPeek && settings.peekAutoGhost && (
-            <div class="et-peek-progress" aria-hidden="true" />
-          )}
-        </div>
-      )}
-
-      {/* Fallback notice on restricted pages */}
-      {!peekMode && hostMode !== 'overlay' && snapshot?.isRestrictedFallback && (
-        <div class="shrink-0 border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[14px] py-[5px] text-[11px] text-[var(--et-text-muted)]">
-          {t('fallbackNotice')}
-        </div>
-      )}
-
-      {/* Search bar (optional via settings) */}
-      {settings.showSearchBar && (
-        <div class="et-ghost-fade shrink-0 flex items-center gap-[10px] border-b border-[var(--et-divider)] px-[14px] py-[11px]">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            class="shrink-0 text-[var(--et-text-faint)]"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5" />
-            <path
-              d="M10.7 10.7L13.7 13.7"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
-          </svg>
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={query}
-            onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
-            placeholder={t('searchPlaceholder')}
-            aria-label={t('searchAriaLabel')}
-            class="h-[24px] min-w-0 flex-1 bg-transparent text-[14px] text-[var(--et-text)] placeholder:text-[var(--et-text-faint)] outline-none"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                searchInputRef.current?.focus();
-              }}
-              class="flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[var(--et-badge-bg)] text-[12px] text-[var(--et-text-muted)] hover:text-[var(--et-text)]"
-            >
-              ×
-            </button>
-          ) : snapshot?.shortcut ? (
-            <kbd class="et-kbd shrink-0">{snapshot.shortcut}</kbd>
-          ) : null}
-        </div>
-      )}
-
-      {/* View switcher, layout switcher & domain auto-group bar */}
-      <div class="et-ghost-fade shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[7px]">
-        <div class="flex items-center gap-[2px] rounded-[8px] bg-[var(--et-surface-subtle)] p-[2.5px]">
-          {VIEW_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setViewMode(mode)}
-              style={
-                viewMode === mode
-                  ? {
-                      background: 'var(--et-seg-active-bg)',
-                      boxShadow: 'var(--et-seg-active-shadow)',
-                    }
-                  : undefined
-              }
-              class={`rounded-[6px] px-[9px] py-[3px] text-[11px] whitespace-nowrap transition-colors ${
-                viewMode === mode
-                  ? 'font-semibold text-[var(--et-text)]'
-                  : 'font-medium text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
-              }`}
-            >
-              {viewLabel(mode)}
-            </button>
-          ))}
-        </div>
-
-        <div class="flex items-center gap-[5px]">
-          {viewMode === 'domain' && (
-            <div
-              class="flex items-center gap-[1px] rounded-[7px] bg-[var(--et-surface-subtle)] p-[2px]"
-              title={t('domainToggleTitle')}
-            >
-              <button
-                type="button"
-                onClick={() => switchDomainGranularity('etld1')}
-                style={
-                  domainGranularity === 'etld1'
-                    ? {
-                        background: 'var(--et-seg-active-bg)',
-                        boxShadow: 'var(--et-seg-active-shadow)',
-                      }
-                    : undefined
-                }
-                class={`rounded-[5px] px-[7px] py-[2px] text-[10px] whitespace-nowrap transition-colors ${
-                  domainGranularity === 'etld1'
-                    ? 'font-semibold text-[var(--et-text)]'
-                    : 'font-medium text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
-                }`}
-              >
-                {t('domainToggleRoot')}
-              </button>
-              <button
-                type="button"
-                onClick={() => switchDomainGranularity('subdomain')}
-                style={
-                  domainGranularity !== 'etld1'
-                    ? {
-                        background: 'var(--et-seg-active-bg)',
-                        boxShadow: 'var(--et-seg-active-shadow)',
-                      }
-                    : undefined
-                }
-                class={`rounded-[5px] px-[7px] py-[2px] text-[10px] whitespace-nowrap transition-colors ${
-                  domainGranularity !== 'etld1'
-                    ? 'font-semibold text-[var(--et-text)]'
-                    : 'font-medium text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
-                }`}
-              >
-                {t('domainToggleSub')}
-              </button>
-            </div>
-          )}
-
-          {nativeGroupEnabled && (
-            <button
-              type="button"
-              onClick={() => void runGroupByDomain()}
-              title={t('actionAutoGroupDomains')}
-              class="flex h-[26px] items-center gap-[5px] rounded-[7px] bg-[var(--et-accent-fill)] px-[8px] text-[11px] font-medium whitespace-nowrap text-[var(--et-accent)] hover:opacity-85"
-            >
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <rect x="2" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-                <rect x="9" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-                <rect x="2" y="9.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-                <rect x="9" y="9.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />
-              </svg>
-              <span>{t('actionAutoGroupDomains')}</span>
-            </button>
-          )}
-
-          {isGroupedView && (
-            <button
-              type="button"
-              onClick={cycleLayout}
-              title={`${t('actionCycleLayout')}: ${layoutLabel(groupLayout)}`}
-              aria-label={t('actionCycleLayout')}
-              class="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] bg-[var(--et-surface-subtle)] text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
-            >
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                {groupLayout === 'sidebar' ? (
-                  <>
-                    <rect x="2" y="2.5" width="4" height="11" rx="1" stroke="currentColor" stroke-width="1.35" />
-                    <rect x="7.5" y="2.5" width="6.5" height="11" rx="1" stroke="currentColor" stroke-width="1.35" />
-                  </>
-                ) : groupLayout === 'grid' ? (
-                  <>
-                    <rect x="2" y="2.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.35" />
-                    <rect x="9" y="2.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.35" />
-                    <rect x="2" y="9" width="5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.35" />
-                    <rect x="9" y="9" width="5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.35" />
-                  </>
-                ) : groupLayout === 'pills' ? (
-                  <>
-                    <rect x="2" y="2.5" width="4.5" height="2.5" rx="1.25" fill="currentColor" />
-                    <rect x="7.5" y="2.5" width="4.5" height="2.5" rx="1.25" stroke="currentColor" stroke-width="1.1" />
-                    <rect x="2" y="6.8" width="12" height="6.7" rx="1.2" stroke="currentColor" stroke-width="1.35" />
-                  </>
-                ) : (
-                  <>
-                    <rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.35" />
-                    <rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.35" />
-                  </>
-                )}
-              </svg>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              void sendRuntimeMessage({ type: 'OPEN_OPTIONS_PAGE' }).then(() => {
-                if (hostMode !== 'overlay') onRequestClose();
-              });
-            }}
-            title={t('actionOpenSettings')}
-            aria-label={t('actionOpenSettings')}
-            class="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] bg-[var(--et-surface-subtle)] text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
-          >
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.4" />
-              <path
-                d="M8 1.8V3.2M8 12.8V14.2M1.8 8H3.2M12.8 8H14.2M3.6 3.6L4.6 4.6M11.4 11.4L12.4 12.4M12.4 3.6L11.4 4.6M4.6 11.4L3.6 12.4"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {/* Scheme D: Top horizontal pill directory */}
-      {isGroupedView && groupLayout === 'pills' && sections.length > 0 && (
-        <div class="shrink-0 et-scroll-x flex items-center gap-[6px] overflow-x-auto border-b border-[var(--et-divider)] px-[12px] py-[7px]">
-          <button
-            type="button"
-            onClick={() => setSelectedSectionId(null)}
-            class={`inline-flex shrink-0 items-center gap-[5px] rounded-full border px-[10px] py-[3px] text-[11px] font-medium transition-colors ${
-              selectedSectionId === null
-                ? 'border-[var(--et-accent)] bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
-                : 'border-[var(--et-card-border)] bg-[var(--et-card-bg)] text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
-            }`}
-          >
-            <span>{t('groupAll')}</span>
-            <span class="tabular-nums opacity-75">{filteredTabs.length}</span>
-          </button>
-
-          {sections.map((section) => {
-            const active = selectedSectionId === section.id;
-            const fav = sectionFavicon(section);
-            return (
-              <button
-                key={section.id}
-                type="button"
-                data-grp-accent={section.color ?? 'grey'}
-                onClick={() => setSelectedSectionId(active ? null : section.id)}
-                title={section.title}
-                class={`inline-flex shrink-0 items-center gap-[6px] rounded-full border px-[10px] py-[3px] text-[11px] font-medium transition-colors ${
-                  active
-                    ? 'border-[var(--et-grp-accent)] bg-[var(--et-accent-fill)] text-[var(--et-text)]'
-                    : 'border-[var(--et-card-border)] bg-[var(--et-card-bg)] text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
-                }`}
-              >
-                {fav ? (
-                  <img
-                    src={fav}
-                    alt=""
-                    width={13}
-                    height={13}
-                    class="h-[13px] w-[13px] shrink-0 rounded-[3px] object-contain"
-                  />
-                ) : (
-                  <span
-                    data-color={section.color ?? 'grey'}
-                    class="et-grp-dot h-[7px] w-[7px] shrink-0 rounded-full"
-                  />
-                )}
-                <span class="max-w-[160px] truncate">{renderSectionTitle(section)}</span>
-                <span class="tabular-nums opacity-70">{section.count}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <SwitcherToolbar
+        hostMode={hostMode}
+        activePeekMode={activePeekMode}
+        isOverlayPeek={isOverlayPeek}
+        isRestrictedFallback={Boolean(snapshot?.isRestrictedFallback)}
+        peekBannerText={peekBannerText}
+        isSkippedBanner={isSkippedBanner}
+        settings={settings}
+        shortcut={snapshot?.shortcut}
+        query={query}
+        searchInputRef={searchInputRef}
+        viewMode={viewMode}
+        groupLayout={groupLayout}
+        domainGranularity={domainGranularity}
+        isGroupedView={isGroupedView}
+        nativeGroupEnabled={nativeGroupEnabled}
+        closableDuplicateCount={duplicateAnalysis.closableTabIds.length}
+        sections={sections}
+        filteredTabCount={filteredTabs.length}
+        selectedSectionId={selectedSectionId}
+        renderSectionTitle={renderSectionTitle}
+        onQueryChange={setQuery}
+        onSearchFocusChange={setSearchFocused}
+        onSelectViewMode={setViewMode}
+        onSwitchDomainGranularity={switchDomainGranularity}
+        onCloseDuplicates={handleCloseDuplicates}
+        onRunGroupByDomain={() => void runGroupByDomain()}
+        onToggleLivePeek={() => void toggleLivePeek()}
+        onCycleLayout={cycleLayout}
+        onOpenSettings={() => {
+          void sendRuntimeMessage({ type: 'OPEN_OPTIONS_PAGE' }).then(() => {
+            if (hostMode !== 'overlay') onRequestClose();
+          });
+        }}
+        onRestorePeekCancel={() => {
+          cancelPendingPeek();
+          onRequestClose('cancel');
+        }}
+        onSelectSectionId={setSelectedSectionId}
+      />
 
       {/* Main list area */}
       {!snapshot || visibleTabs.length === 0 ? (
         <div class="et-scroll flex-1 overflow-y-auto px-[12px] py-[10px]">
-          {snapshot ? (matchedClosed.length > 0 ? renderRecentlyClosedBlock() : emptyBlock) : null}
+          {snapshot ? (
+            isSearching && matchedClosed.length > 0 ? (
+              <RecentlyClosedSection
+                items={matchedClosed}
+                query={query}
+                onRestoreSession={(sid) => void handleRestoreClosedSession(sid)}
+              />
+            ) : (
+              emptyBlock
+            )
+          ) : null}
         </div>
       ) : !isGroupedView ? (
         renderMruRows()
       ) : groupLayout === 'sidebar' ? (
-        /* Scheme B: Roomy left group directory + right tab cards */
         <div class="flex min-h-0 flex-1 overflow-hidden">
           <aside
             ref={sidebarScrollRef}
             style={{ width: `${sidebarWidthPx}px` }}
             onMouseLeave={cancelSidebarHover}
-            class="et-ghost-fade et-scroll h-full min-h-0 shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
+            class="et-ghost-fade et-scroll h-full min-h-0 shrink-0 space-y-[3px] overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px]"
           >
             <button
               type="button"
@@ -1556,7 +1041,7 @@ export function SwitcherApp({
               </span>
             </button>
 
-            <div class="my-[5px] h-[1px] bg-[var(--et-divider)] mx-[6px]" />
+            <div class="mx-[6px] my-[5px] h-[1px] bg-[var(--et-divider)]" />
 
             {sections.map((section) => {
               const active = selectedSectionId === section.id;
@@ -1604,14 +1089,19 @@ export function SwitcherApp({
           <div
             ref={listScrollRef}
             role="listbox"
-            class="et-scroll h-full min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+            class="et-scroll flex h-full min-h-0 min-w-0 flex-1 flex-col gap-[10px] overflow-y-auto p-[10px]"
           >
             {displayedSections.map((section) => renderSectionCard(section, 'left'))}
-            {renderRecentlyClosedBlock()}
+            {isSearching && (
+              <RecentlyClosedSection
+                items={matchedClosed}
+                query={query}
+                onRestoreSession={(sid) => void handleRestoreClosedSession(sid)}
+              />
+            )}
           </div>
         </div>
       ) : groupLayout === 'grid' ? (
-        /* Scheme C: Multi-column bento group card wall */
         <div
           ref={listScrollRef}
           role="listbox"
@@ -1628,69 +1118,40 @@ export function SwitcherApp({
           >
             {displayedSections.map((section) => renderSectionCard(section, 'top'))}
           </div>
-          {renderRecentlyClosedBlock()}
+          {isSearching && (
+            <RecentlyClosedSection
+              items={matchedClosed}
+              query={query}
+              onRestoreSession={(sid) => void handleRestoreClosedSession(sid)}
+            />
+          )}
         </div>
       ) : (
-        /* Scheme A & D: Vertical independent color-bar group cards */
         <div
           ref={listScrollRef}
           role="listbox"
-          class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+          class="et-scroll flex h-full min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto p-[10px]"
         >
           {displayedSections.map((section) => renderSectionCard(section, 'left'))}
-          {renderRecentlyClosedBlock()}
-        </div>
-      )}
-
-      {/* Footer keyboard hints */}
-      <div class="et-ghost-fade shrink-0 flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[13px] py-[7px] text-[10px] text-[var(--et-text-faint)]">
-        <div class="flex items-center gap-[12px]">
-          <span class="inline-flex items-center gap-[4px]">
-            <kbd class="et-kbd">↑↓</kbd>
-            {t('footerNavigate')}
-          </span>
-          <span class="inline-flex items-center gap-[4px]">
-            <kbd class="et-kbd">{isHoldReleaseActive ? 'Release' : '↵'}</kbd>
-            {isHoldReleaseActive ? t('footerRelease') : t('footerSwitch')}
-          </span>
-          {nativeGroupEnabled && (
-            <span class="inline-flex items-center gap-[4px]">
-              <kbd class="et-kbd">{formatAltShortcut('G')}</kbd>
-              {t('footerGroup')}
-            </span>
-          )}
-          <span class="inline-flex items-center gap-[4px]">
-            <kbd class="et-kbd">{formatAltShortcut('W')}</kbd>
-            {t('footerClose')}
-          </span>
-        </div>
-        <span class="inline-flex items-center gap-[4px]">
-          <kbd class="et-kbd">Esc</kbd>
-          {t('footerCancel')}
-        </span>
-      </div>
-
-      {/* Toast notification (with optional Undo Close button) */}
-      {toast && (
-        <div
-          class={`${
-            undoCount > 0 ? 'pointer-events-auto' : 'pointer-events-none'
-          } absolute bottom-[38px] left-1/2 -translate-x-1/2 flex items-center gap-[8px] rounded-full bg-[rgba(20,22,28,0.92)] px-[13px] py-[5px] text-[11px] font-medium text-white shadow-lg`}
-        >
-          <span>{toast}</span>
-          {undoCount > 0 && (
-            <button
-              type="button"
-              onClick={() => void handleUndoClose()}
-              class="rounded-full bg-[var(--et-accent)] px-[8px] py-[1.5px] text-[10.5px] font-semibold text-white hover:opacity-90 cursor-pointer border-0"
-            >
-              {t('actionUndoClose')}
-            </button>
+          {isSearching && (
+            <RecentlyClosedSection
+              items={matchedClosed}
+              query={query}
+              onRestoreSession={(sid) => void handleRestoreClosedSession(sid)}
+            />
           )}
         </div>
       )}
 
-      {/* Inline native Tab Group menu */}
+      <SwitcherFooter
+        isHoldReleaseActive={isHoldReleaseActive}
+        nativeGroupEnabled={nativeGroupEnabled}
+        closableDuplicateCount={duplicateAnalysis.closableTabIds.length}
+        toast={toast}
+        undoCount={undoCount}
+        onUndoClose={() => void handleUndoClose()}
+      />
+
       {groupMenuTab && snapshot && (
         <GroupMenu
           tab={groupMenuTab}

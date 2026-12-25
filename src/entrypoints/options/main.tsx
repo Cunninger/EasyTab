@@ -171,6 +171,65 @@ function SettingRow({
   );
 }
 
+function AdvancedDisclosure({
+  title,
+  summary,
+  defaultOpen = false,
+  inline = false,
+  children,
+}: {
+  title: string;
+  summary: string;
+  defaultOpen?: boolean;
+  inline?: boolean;
+  children: preact.ComponentChildren;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+
+  useEffect(() => {
+    if (defaultOpen) setOpen(true);
+  }, [defaultOpen]);
+
+  const content = (
+    <>
+      <button
+        type="button"
+        class="opt-adv-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <div class="min-w-0 flex-1">
+          <div class="opt-row-label">{title}</div>
+          <div class="opt-row-desc">{summary}</div>
+        </div>
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 16 16"
+          fill="none"
+          class="opt-adv-chevron"
+          aria-hidden="true"
+        >
+          <path
+            d="M6 3.75L10.25 8L6 12.25"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      {open && <div class="opt-adv-body">{children}</div>}
+    </>
+  );
+
+  if (inline) {
+    return <div class="opt-adv-inline">{content}</div>;
+  }
+
+  return <section class="opt-group">{content}</section>;
+}
+
 function KeycapShortcut({ shortcut }: { shortcut: string }) {
   const tokens: string[] = [];
   if (shortcut.includes('+')) {
@@ -443,7 +502,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.11.0'}
+                  : '0.12.0'}
               </div>
             </div>
           </div>
@@ -614,17 +673,6 @@ function OptionsApp() {
                 </SettingRow>
 
                 <SettingRow
-                  label={t('optSidebarHoverSwitch')}
-                  description={t('optSidebarHoverSwitchDesc')}
-                >
-                  <Toggle
-                    checked={settings.sidebarHoverSwitch}
-                    onChange={(v) => void update('sidebarHoverSwitch', v)}
-                    label={t('optSidebarHoverSwitch')}
-                  />
-                </SettingRow>
-
-                <SettingRow
                   label={t('optDomainGranularity')}
                   description={t('optDomainGranularityDesc')}
                 >
@@ -639,6 +687,23 @@ function OptionsApp() {
                     ]}
                   />
                 </SettingRow>
+              </section>
+
+              <AdvancedDisclosure
+                title={t('optAdvancedGroupingTitle')}
+                summary={t('optAdvancedGroupingSummary')}
+                defaultOpen={settings.enableNativeGroupActions}
+              >
+                <SettingRow
+                  label={t('optSidebarHoverSwitch')}
+                  description={t('optSidebarHoverSwitchDesc')}
+                >
+                  <Toggle
+                    checked={settings.sidebarHoverSwitch}
+                    onChange={(v) => void update('sidebarHoverSwitch', v)}
+                    label={t('optSidebarHoverSwitch')}
+                  />
+                </SettingRow>
 
                 <SettingRow
                   label={t('optHighlightSubdomain')}
@@ -650,9 +715,7 @@ function OptionsApp() {
                     label={t('optHighlightSubdomain')}
                   />
                 </SettingRow>
-              </section>
 
-              <section class="opt-group">
                 <SettingRow
                   label={t('optEnableNativeGroupActions')}
                   description={t('optEnableNativeGroupActionsDesc')}
@@ -710,7 +773,7 @@ function OptionsApp() {
                     {t('optUngroupAllBtn')}
                   </button>
                 </SettingRow>
-              </section>
+              </AdvancedDisclosure>
             </>
           )}
 
@@ -778,18 +841,6 @@ function OptionsApp() {
                   />
                 </SettingRow>
 
-                <SettingRow label={t('optSidebarWidth')} description={t('optSidebarWidthDesc')}>
-                  <Stepper
-                    ariaLabel={t('optSidebarWidth')}
-                    value={settings.sidebarWidth}
-                    min={180}
-                    max={320}
-                    step={20}
-                    suffix="px"
-                    onChange={(v) => void update('sidebarWidth', v)}
-                  />
-                </SettingRow>
-
                 <SettingRow label={t('optDensity')}>
                   <SegmentedControl<DensityMode>
                     ariaLabel={t('optDensity')}
@@ -804,6 +855,171 @@ function OptionsApp() {
               </section>
 
               <section class="opt-group">
+                <SettingRow
+                  label={t('optEnableLivePeek')}
+                  description={t('optEnableLivePeekDesc')}
+                >
+                  <Toggle
+                    checked={settings.previewMode === 'peek'}
+                    onChange={(v) => void update('previewMode', v ? 'peek' : 'off')}
+                    label={t('optEnableLivePeek')}
+                  />
+                </SettingRow>
+
+                {settings.previewMode === 'peek' && (
+                  <>
+                    <SettingRow label={t('optPeekDock')} description={t('optPeekDockDesc')}>
+                      <SegmentedControl<PeekDockMode>
+                        ariaLabel={t('optPeekDock')}
+                        value={settings.peekDock}
+                        onChange={(v) => void update('peekDock', v)}
+                        options={[
+                          { value: 'center', label: t('optPeekDockCenter') },
+                          { value: 'left', label: t('optPeekDockLeft') },
+                          { value: 'right', label: t('optPeekDockRight') },
+                          { value: 'remember', label: t('optPeekDockRemember') },
+                        ]}
+                      />
+                    </SettingRow>
+
+                    <SettingRow label={t('optPeekOpacity')} description={t('optPeekOpacityDesc')}>
+                      <SegmentedControl<PeekOpacityMode>
+                        ariaLabel={t('optPeekOpacity')}
+                        value={settings.peekOpacity}
+                        onChange={(v) => void update('peekOpacity', v)}
+                        options={[
+                          { value: 'standard', label: t('optPeekOpacityStandard') },
+                          { value: 'sheer', label: t('optPeekOpacitySheer') },
+                          { value: 'ultra', label: t('optPeekOpacityUltra') },
+                        ]}
+                      />
+                    </SettingRow>
+
+                    <AdvancedDisclosure
+                      inline
+                      title={t('optAdvancedPeekTitle')}
+                      summary={t('optAdvancedPeekSummary')}
+                    >
+                      <SettingRow
+                        label={t('optPreviewTrigger')}
+                        description={t('optPreviewTriggerDesc')}
+                      >
+                        <SegmentedControl<PreviewTriggerMode>
+                          ariaLabel={t('optPreviewTrigger')}
+                          value={settings.previewTrigger}
+                          onChange={(v) => void update('previewTrigger', v)}
+                          options={[
+                            { value: 'hover', label: t('optPreviewTriggerHover') },
+                            { value: 'hover-and-keyboard', label: t('optPreviewTriggerBoth') },
+                          ]}
+                        />
+                      </SettingRow>
+
+                      <SettingRow label={t('optPeekDelay')} description={t('optPeekDelayDesc')}>
+                        <SegmentedControl<PeekDelayMode>
+                          ariaLabel={t('optPeekDelay')}
+                          value={settings.peekDelay}
+                          onChange={(v) => void update('peekDelay', v)}
+                          options={[
+                            { value: 'fast', label: t('optPeekDelayFast') },
+                            { value: 'balanced', label: t('optPeekDelayBalanced') },
+                            { value: 'steady', label: t('optPeekDelaySteady') },
+                          ]}
+                        />
+                      </SettingRow>
+
+                      <SettingRow
+                        label={t('optPeekSkipDiscarded')}
+                        description={t('optPeekSkipDiscardedDesc')}
+                      >
+                        <Toggle
+                          checked={settings.peekSkipDiscarded}
+                          onChange={(v) => void update('peekSkipDiscarded', v)}
+                          label={t('optPeekSkipDiscarded')}
+                        />
+                      </SettingRow>
+
+                      <SettingRow
+                        label={t('optPeekAutoGhost')}
+                        description={t('optPeekAutoGhostDesc')}
+                      >
+                        <Toggle
+                          checked={settings.peekAutoGhost}
+                          onChange={(v) => void update('peekAutoGhost', v)}
+                          label={t('optPeekAutoGhost')}
+                        />
+                      </SettingRow>
+
+                      {settings.peekAutoGhost && (
+                        <>
+                          <SettingRow
+                            label={t('optPeekGhostDelay')}
+                            description={t('optPeekGhostDelayDesc')}
+                          >
+                            <Stepper
+                              ariaLabel={t('optPeekGhostDelay')}
+                              value={settings.peekGhostDelayMs}
+                              min={100}
+                              max={1500}
+                              step={100}
+                              suffix="ms"
+                              onChange={(v) => void update('peekGhostDelayMs', v)}
+                            />
+                          </SettingRow>
+
+                          <SettingRow
+                            label={t('optPeekGhostDuration')}
+                            description={t('optPeekGhostDurationDesc')}
+                          >
+                            <Stepper
+                              ariaLabel={t('optPeekGhostDuration')}
+                              value={settings.peekGhostDurationMs}
+                              min={400}
+                              max={4000}
+                              step={200}
+                              suffix="ms"
+                              onChange={(v) => void update('peekGhostDurationMs', v)}
+                            />
+                          </SettingRow>
+
+                          <SettingRow
+                            label={t('optPeekGhostDepth')}
+                            description={t('optPeekGhostDepthDesc')}
+                          >
+                            <SegmentedControl<PeekGhostDepthMode>
+                              ariaLabel={t('optPeekGhostDepth')}
+                              value={settings.peekGhostDepth}
+                              onChange={(v) => void update('peekGhostDepth', v)}
+                              options={[
+                                { value: 'gentle', label: t('optPeekGhostGentle') },
+                                { value: 'deep', label: t('optPeekGhostDeep') },
+                                { value: 'invisible', label: t('optPeekGhostInvisible') },
+                              ]}
+                            />
+                          </SettingRow>
+                        </>
+                      )}
+                    </AdvancedDisclosure>
+                  </>
+                )}
+              </section>
+
+              <AdvancedDisclosure
+                title={t('optAdvancedAppearanceTitle')}
+                summary={t('optAdvancedAppearanceSummary')}
+              >
+                <SettingRow label={t('optSidebarWidth')} description={t('optSidebarWidthDesc')}>
+                  <Stepper
+                    ariaLabel={t('optSidebarWidth')}
+                    value={settings.sidebarWidth}
+                    min={180}
+                    max={320}
+                    step={20}
+                    suffix="px"
+                    onChange={(v) => void update('sidebarWidth', v)}
+                  />
+                </SettingRow>
+
                 <SettingRow label={t('optShowSearchBar')} description={t('optShowSearchBarDesc')}>
                   <Toggle
                     checked={settings.showSearchBar}
@@ -846,151 +1062,7 @@ function OptionsApp() {
                     label={t('optShowQuickNumbers')}
                   />
                 </SettingRow>
-              </section>
-
-              <section class="opt-group">
-                <SettingRow
-                  label={t('optEnableLivePeek')}
-                  description={t('optEnableLivePeekDesc')}
-                >
-                  <Toggle
-                    checked={settings.previewMode === 'peek'}
-                    onChange={(v) => void update('previewMode', v ? 'peek' : 'off')}
-                    label={t('optEnableLivePeek')}
-                  />
-                </SettingRow>
-
-                {settings.previewMode === 'peek' && (
-                  <>
-                    <SettingRow
-                      label={t('optPreviewTrigger')}
-                      description={t('optPreviewTriggerDesc')}
-                    >
-                      <SegmentedControl<PreviewTriggerMode>
-                        ariaLabel={t('optPreviewTrigger')}
-                        value={settings.previewTrigger}
-                        onChange={(v) => void update('previewTrigger', v)}
-                        options={[
-                          { value: 'hover', label: t('optPreviewTriggerHover') },
-                          { value: 'hover-and-keyboard', label: t('optPreviewTriggerBoth') },
-                        ]}
-                      />
-                    </SettingRow>
-
-                    <SettingRow label={t('optPeekDock')} description={t('optPeekDockDesc')}>
-                      <SegmentedControl<PeekDockMode>
-                        ariaLabel={t('optPeekDock')}
-                        value={settings.peekDock}
-                        onChange={(v) => void update('peekDock', v)}
-                        options={[
-                          { value: 'center', label: t('optPeekDockCenter') },
-                          { value: 'left', label: t('optPeekDockLeft') },
-                          { value: 'right', label: t('optPeekDockRight') },
-                          { value: 'remember', label: t('optPeekDockRemember') },
-                        ]}
-                      />
-                    </SettingRow>
-
-                    <SettingRow label={t('optPeekDelay')} description={t('optPeekDelayDesc')}>
-                      <SegmentedControl<PeekDelayMode>
-                        ariaLabel={t('optPeekDelay')}
-                        value={settings.peekDelay}
-                        onChange={(v) => void update('peekDelay', v)}
-                        options={[
-                          { value: 'fast', label: t('optPeekDelayFast') },
-                          { value: 'balanced', label: t('optPeekDelayBalanced') },
-                          { value: 'steady', label: t('optPeekDelaySteady') },
-                        ]}
-                      />
-                    </SettingRow>
-
-                    <SettingRow label={t('optPeekOpacity')} description={t('optPeekOpacityDesc')}>
-                      <SegmentedControl<PeekOpacityMode>
-                        ariaLabel={t('optPeekOpacity')}
-                        value={settings.peekOpacity}
-                        onChange={(v) => void update('peekOpacity', v)}
-                        options={[
-                          { value: 'standard', label: t('optPeekOpacityStandard') },
-                          { value: 'sheer', label: t('optPeekOpacitySheer') },
-                          { value: 'ultra', label: t('optPeekOpacityUltra') },
-                        ]}
-                      />
-                    </SettingRow>
-
-                    <SettingRow
-                      label={t('optPeekAutoGhost')}
-                      description={t('optPeekAutoGhostDesc')}
-                    >
-                      <Toggle
-                        checked={settings.peekAutoGhost}
-                        onChange={(v) => void update('peekAutoGhost', v)}
-                        label={t('optPeekAutoGhost')}
-                      />
-                    </SettingRow>
-
-                    {settings.peekAutoGhost && (
-                      <>
-                        <SettingRow
-                          label={t('optPeekGhostDelay')}
-                          description={t('optPeekGhostDelayDesc')}
-                        >
-                          <Stepper
-                            ariaLabel={t('optPeekGhostDelay')}
-                            value={settings.peekGhostDelayMs}
-                            min={100}
-                            max={1500}
-                            step={100}
-                            suffix="ms"
-                            onChange={(v) => void update('peekGhostDelayMs', v)}
-                          />
-                        </SettingRow>
-
-                        <SettingRow
-                          label={t('optPeekGhostDuration')}
-                          description={t('optPeekGhostDurationDesc')}
-                        >
-                          <Stepper
-                            ariaLabel={t('optPeekGhostDuration')}
-                            value={settings.peekGhostDurationMs}
-                            min={400}
-                            max={4000}
-                            step={200}
-                            suffix="ms"
-                            onChange={(v) => void update('peekGhostDurationMs', v)}
-                          />
-                        </SettingRow>
-
-                        <SettingRow
-                          label={t('optPeekGhostDepth')}
-                          description={t('optPeekGhostDepthDesc')}
-                        >
-                          <SegmentedControl<PeekGhostDepthMode>
-                            ariaLabel={t('optPeekGhostDepth')}
-                            value={settings.peekGhostDepth}
-                            onChange={(v) => void update('peekGhostDepth', v)}
-                            options={[
-                              { value: 'gentle', label: t('optPeekGhostGentle') },
-                              { value: 'deep', label: t('optPeekGhostDeep') },
-                              { value: 'invisible', label: t('optPeekGhostInvisible') },
-                            ]}
-                          />
-                        </SettingRow>
-                      </>
-                    )}
-
-                    <SettingRow
-                      label={t('optPeekSkipDiscarded')}
-                      description={t('optPeekSkipDiscardedDesc')}
-                    >
-                      <Toggle
-                        checked={settings.peekSkipDiscarded}
-                        onChange={(v) => void update('peekSkipDiscarded', v)}
-                        label={t('optPeekSkipDiscarded')}
-                      />
-                    </SettingRow>
-                  </>
-                )}
-              </section>
+              </AdvancedDisclosure>
             </>
           )}
         </div>
@@ -1021,6 +1093,10 @@ function OptionsApp() {
             stepSignal={overlayStep}
             restoreState={overlayRestoreState}
             initialSnapshot={overlayInitialSnapshot}
+            onPeekModeChange={(nextPeek, nextDock) => {
+              setOverlayPeek(nextPeek);
+              setOverlayDock(nextDock);
+            }}
             onRequestClose={closeOverlay}
           />
         </div>

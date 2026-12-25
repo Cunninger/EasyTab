@@ -999,6 +999,91 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
       return { ungroupedCount: groupedIds.length, snapshot: await buildSnapshot() };
     }
 
+    case 'SET_LIVE_PEEK_ENABLED': {
+      const current = await readSettings();
+      const saved = await writeSettings({
+        ...current,
+        previewMode: message.enabled ? 'peek' : 'off',
+      });
+
+      let peekActive = false;
+      if (message.hostMode === 'overlay') {
+        if (message.enabled) {
+          if (overlayPeekSession) {
+            peekActive = true;
+          } else {
+            let targetTab: chrome.tabs.Tab | undefined;
+            if (typeof activeOverlayTabId === 'number') {
+              try {
+                targetTab = await chrome.tabs.get(activeOverlayTabId);
+              } catch {
+                targetTab = undefined;
+              }
+            }
+            if (!targetTab) {
+              const [queried] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+              targetTab = queried;
+            }
+            if (
+              targetTab &&
+              typeof targetTab.id === 'number' &&
+              typeof targetTab.windowId === 'number'
+            ) {
+              overlayPeekSession = {
+                originWindowId: targetTab.windowId,
+                originTabId: targetTab.id,
+                currentTabId: targetTab.id,
+                switching: false,
+                transferSeq: 0,
+              };
+              activeOverlayTabId = targetTab.id;
+              peekActive = true;
+            }
+          }
+        } else if (overlayPeekSession) {
+          activeOverlayTabId = overlayPeekSession.currentTabId;
+          overlayPeekSession = null;
+        }
+      } else if (message.hostMode === 'window') {
+        if (message.enabled) {
+          if (peekSession) {
+            peekActive = true;
+          } else if (typeof fallbackWindowId === 'number') {
+            const [normalWindows, activeTabs] = await Promise.all([
+              chrome.windows.getAll({ windowTypes: ['normal'] }),
+              chrome.tabs.query({ active: true, windowType: 'normal' }),
+            ]);
+            const originalActiveByWindow = new Map<number, number>();
+            for (const t of activeTabs) {
+              if (typeof t.windowId === 'number' && typeof t.id === 'number') {
+                originalActiveByWindow.set(t.windowId, t.id);
+              }
+            }
+            const originWindow = normalWindows.find((w) => w.focused) ?? normalWindows[0] ?? null;
+            const originWindowId = originWindow?.id ?? null;
+            const originTabId =
+              originWindowId !== null ? (originalActiveByWindow.get(originWindowId) ?? null) : null;
+            peekSession = {
+              windowId: fallbackWindowId,
+              originWindowId,
+              originTabId,
+              originalActiveByWindow,
+              touchedWindows: new Set(),
+              currentPeekedTabId: originTabId,
+              confirmed: false,
+              openedAt: Date.now(),
+            };
+            peekActive = true;
+          }
+        } else if (peekSession) {
+          peekSession.confirmed = true;
+          peekSession = null;
+        }
+      }
+
+      return { settings: saved, peekActive };
+    }
+
     case 'GET_SETTINGS':
       return readSettings();
 

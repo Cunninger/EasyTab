@@ -192,6 +192,7 @@ export type RuntimeMessage =
   | { type: 'TOGGLE_GROUP_COLLAPSE'; groupId: number; collapsed: boolean }
   | { type: 'CLOSE_GROUP'; groupId: number }
   | { type: 'UNGROUP_ALL_TABS' }
+  | { type: 'SET_LIVE_PEEK_ENABLED'; enabled: boolean; hostMode: HostMode }
   | { type: 'GET_SETTINGS' }
   | { type: 'SAVE_SETTINGS'; patch: Partial<EasyTabSettings> }
   | { type: 'RESET_SETTINGS' }

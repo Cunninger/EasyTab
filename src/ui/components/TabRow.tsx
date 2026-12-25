@@ -10,6 +10,7 @@ interface TabRowProps {
   selected: boolean;
   quickNumber?: number;
   highlightQuery?: string;
+  isDuplicate?: boolean;
   showWindowBadge: boolean;
   showGroupBadge: boolean;
   showQuickNumbers: boolean;
@@ -51,6 +52,7 @@ export function TabRow({
   selected,
   quickNumber,
   highlightQuery,
+  isDuplicate = false,
   showWindowBadge,
   showGroupBadge,
   showQuickNumbers,
@@ -150,6 +152,11 @@ export function TabRow({
               </span>
             ) : null;
           })()}
+          {isDuplicate && (
+            <span class="shrink-0 rounded-[4px] bg-[var(--et-badge-bg)] px-[5px] py-[0.5px] text-[10px] font-medium text-[var(--et-text-faint)]">
+              {t('badgeDuplicate')}
+            </span>
+          )}
         </div>
       </div>
 

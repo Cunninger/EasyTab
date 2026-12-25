@@ -38,12 +38,15 @@ interface UseKeyboardNavOptions {
   itemCount: number;
   searchFocused: boolean;
   canUndoClose?: boolean;
+  canCloseDuplicates?: boolean;
   onMove: (delta: number) => void;
   onConfirm: () => void;
   onCancel: () => void;
   onQuickJump: (numberOneBased: number) => void;
   onCloseSelected: () => void;
   onUndoClose?: () => void;
+  onCloseDuplicates?: () => void;
+  onToggleLivePeek?: () => void;
   onToggleMuteSelected: () => void;
   onTogglePinSelected: () => void;
   onOpenGroupMenu: () => void;
@@ -60,12 +63,15 @@ export function useKeyboardNav({
   itemCount,
   searchFocused,
   canUndoClose = false,
+  canCloseDuplicates = false,
   onMove,
   onConfirm,
   onCancel,
   onQuickJump,
   onCloseSelected,
   onUndoClose,
+  onCloseDuplicates,
+  onToggleLivePeek,
   onToggleMuteSelected,
   onTogglePinSelected,
   onOpenGroupMenu,
@@ -181,7 +187,16 @@ export function useKeyboardNav({
         }
         if (k === 'd') {
           e.preventDefault();
-          onAutoGroupDomains();
+          if (canCloseDuplicates && onCloseDuplicates) {
+            onCloseDuplicates();
+          } else {
+            onAutoGroupDomains();
+          }
+          return;
+        }
+        if (k === 'v' && onToggleLivePeek) {
+          e.preventDefault();
+          onToggleLivePeek();
           return;
         }
       }
@@ -220,11 +235,16 @@ export function useKeyboardNav({
     shortcut,
     itemCount,
     searchFocused,
+    canUndoClose,
+    canCloseDuplicates,
     onMove,
     onConfirm,
     onCancel,
     onQuickJump,
     onCloseSelected,
+    onUndoClose,
+    onCloseDuplicates,
+    onToggleLivePeek,
     onToggleMuteSelected,
     onTogglePinSelected,
     onOpenGroupMenu,

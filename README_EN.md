@@ -8,6 +8,7 @@
 **Multi-view grouping · One-click domain auto-grouping · Keyboard-first controls**
 
 [![Release](https://img.shields.io/github/v/release/Cunninger/EasyTab?style=flat-square&color=2584FF)](https://github.com/Cunninger/EasyTab/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Cunninger/EasyTab/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Cunninger/EasyTab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 [![Manifest V3](https://img.shields.io/badge/Chrome-MV3-1E8E3E?style=flat-square)](https://developer.chrome.com/docs/extensions/mv3/)
 [![WXT + Preact](https://img.shields.io/badge/Built%20with-WXT%20%2B%20Preact-673AB8?style=flat-square)](https://wxt.dev/)
@@ -42,18 +43,18 @@ With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny
   - **Groups**: Mirrors Chrome native `tabGroups` (title, color, collapsed state) in real time.
   - **Windows**: Quickly locate and focus tabs across multiple windows.
   - **Domains**: Supports root domain (`eTLD+1`), **second-level subdomain** (strips `www.`, splits `docs.github.com` and `api.github.com` into separate groups, quick **`Root | Sub`** toggle in the toolbar), and full hostname granularities. **Non-destructive by default** — tabs stay untouched in Chrome's tab bar unless you opt in to **Modify Chrome native Tab Groups** in Settings (also includes a one-click **Ungroup all** button).
-- **Multi-keyword + Chinese Pinyin search & instant Undo Close**
+- **Multi-keyword + Chinese Pinyin search, one-click Dedup & Undo Close**
   - Supports **space-separated multi-keyword AND queries** across title, domain, URL, and group (e.g. `github easytab`), **offline Chinese full-pinyin & initials matching** (`ywgl` / `yunwei` highlights exact Hanzi matches), and live match highlighting.
-  - Accidentally closed a tab or whole group? Press **`⌘Z` / `Ctrl+Z`** or click **Undo** in the toast to restore immediately, or search **Recently Closed** tabs right inside the switcher.
+  - **Smart duplicate tab cleanup**: when duplicate URLs exist (preserving SPA `#/route` views), a **`Dedup N`** pill appears in the toolbar (or press `⌥D`) to close redundant copies while keeping pinned/active/newest tabs—fully backed by **`⌘Z` / `Ctrl+Z` Undo** and **Recently Closed** tab search.
 - **Dual trigger modes & zero-resident runtime injection**
   - Uses **`registration: 'runtime'` on-demand script injection** — **0 KB** injected into background tabs on page load, mounting only when you invoke `⌥Q` (automatically falls back to a popup on `chrome://` and Web Store pages), while syncing tab updates live while open.
   - Choose between **Toggle & Filter** or **Hold & Release (AltTab feel)**.
-- **Live Peek preview (frameless translucent follow-tab overlay)**
-  - Enabled by default: pressing `⌥Q` on normal webpages opens a **frameless, truly translucent follow-tab overlay** that pre-mounts onto the hovered tab right before switching—your panel stays anchored while the real webpage swaps behind it (automatically falls back to the docked popup window on `chrome://` pages).
+- **Live Peek preview (frameless translucent follow-tab overlay with instant toolbar toggle)**
+  - Enabled by default and **instantly toggleable right from the switcher toolbar (`⌥V` or eye button)**: pressing `⌥Q` on normal webpages opens a **frameless, truly translucent follow-tab overlay** that pre-mounts onto the hovered tab right before switching—your panel stays anchored while the real webpage swaps behind it (automatically falls back to the docked popup window on `chrome://` pages).
   - Features **3 transparency presets (Clear / Sheer / Ultra)** and **3-Stage Progressive Clear on Dwell** (enabled by default): holds crisp for `300ms`, continuously melts blur down to `0px` over `1800ms` so the webpage behind gets progressively sharper the longer you look (configurable dwell delay, duration, and Gentle / Deep HD / Invisible depth), and snaps back in `120ms` on movement.
   - Also includes **Center / Left / Right / Remember bounds** positioning, **3 hover speeds (60 / 120 / 220ms)**, dynamic status bar with one-click **Restore**, and **Skip sleeping tabs**.
-- **Full-tab Settings Workbench with Live Preview**
-  macOS-inspired settings UI featuring a minimal sidebar, segmented controls, numeric steppers, beveled shortcut keycaps, and a **live interactive preview** with **6 accent colors**, **3 surface materials (Frosted / Crystal / Solid)**, **adjustable panel size & sidebar width**, **subdomain prefix highlighting**, and optional **URL path hints** to tell duplicate-titled tabs apart.
+- **Full-tab Settings Workbench (Basic / Advanced progressive disclosure + Live Preview)**
+  macOS-inspired settings UI structured with **Basic / Advanced collapsible sections**—clean and approachable on day one, with one-click access to power-user curves and native group rules—plus a **live interactive preview**, **6 accent colors**, **3 surface materials**, and JSON settings backup/restore.
 - **Minimal permissions · 100% local · Bilingual**
   Uses only `tabs`, `tabGroups`, `storage`, and `scripting` with zero telemetry or remote calls. Full English & Simplified Chinese (`_locales`) support with `chrome.storage.sync` settings sync.
 
@@ -107,8 +108,9 @@ Then load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
 | `1`–`9` (or `⌥1`–`9`) | `1`–`9` (or `Alt+1`–`9`) | Quick-jump to numbered tab |
 | `Enter` | `Enter` | Activate tab and focus window |
 | `Esc` | `Esc` | Cancel and close |
-| `⌥G` | `Alt+G` | Open native Tab Group menu |
-| `⌥D` / `⌥⇧G` | `Alt+D` / `Alt+Shift+G` | Auto-group tabs by domain |
+| `⌥D` | `Alt+D` | Close duplicate tabs (or auto-group domains when no duplicates) |
+| `⌥V` | `Alt+V` | Toggle Live Peek on / off live inside the open panel |
+| `⌥G` / `⌥⇧G` | `Alt+G` / `Alt+Shift+G` | Open native Tab Group menu / auto-group tabs by domain |
 | `⌥W` (or `Delete`) | `Alt+W` (or `Delete`) | Close selected tab |
 | `⌘Z` | `Ctrl+Z` | Undo recently closed tab(s) / group |
 | `⌥M` | `Alt+M` | Mute / unmute tab |

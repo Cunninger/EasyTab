@@ -116,6 +116,11 @@ export default defineContentScript({
             stepSignal={state.stepSignal}
             restoreState={state.restoreState}
             initialSnapshot={state.initialSnapshot}
+            onPeekModeChange={(nextPeek, nextDock) => {
+              state.peekOverlay = nextPeek;
+              state.dock = nextDock;
+              renderIntoContainer();
+            }}
             onRequestClose={handleRequestClose}
           />
         </div>,

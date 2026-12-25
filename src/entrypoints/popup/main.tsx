@@ -15,9 +15,10 @@ if (hostMode === 'window') {
 
 function PopupHost() {
   const [stepSignal, setStepSignal] = useState(0);
+  const [peekActive, setPeekActive] = useState(isPeekMode);
 
   useEffect(() => {
-    if (!isPeekMode || typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
+    if (!peekActive || typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
     const listener = (message: WindowMessage) => {
       if (message?.type === 'STEP_SWITCHER_WINDOW') {
         setStepSignal((s) => s + 1);
@@ -27,29 +28,33 @@ function PopupHost() {
     return () => {
       chrome.runtime.onMessage.removeListener(listener);
     };
-  }, []);
+  }, [peekActive]);
 
-  const handleClose = useCallback((reason?: 'confirm' | 'cancel' | 'backdrop') => {
-    if (isPeekMode && reason === 'cancel') {
-      void sendRuntimeMessage({ type: 'CANCEL_PEEK' }).finally(() => {
-        window.close();
-      });
-      return;
-    }
-    if (hostMode === 'window') {
-      void sendRuntimeMessage({ type: 'CLOSE_FALLBACK_WINDOW' }).finally(() => {
-        window.close();
-      });
-      return;
-    }
-    window.close();
-  }, []);
+  const handleClose = useCallback(
+    (reason?: 'confirm' | 'cancel' | 'backdrop') => {
+      if (peekActive && reason === 'cancel') {
+        void sendRuntimeMessage({ type: 'CANCEL_PEEK' }).finally(() => {
+          window.close();
+        });
+        return;
+      }
+      if (hostMode === 'window') {
+        void sendRuntimeMessage({ type: 'CLOSE_FALLBACK_WINDOW' }).finally(() => {
+          window.close();
+        });
+        return;
+      }
+      window.close();
+    },
+    [peekActive],
+  );
 
   return (
     <SwitcherApp
       hostMode={hostMode}
-      peekMode={isPeekMode}
+      peekMode={peekActive}
       stepSignal={stepSignal}
+      onPeekModeChange={(nextPeek) => setPeekActive(nextPeek)}
       onRequestClose={handleClose}
     />
   );
