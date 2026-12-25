@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { splitDomainDisplay } from '../../core/domain';
 import { t } from '../../core/i18n';
+import { buildGhostStyleVars, hasPointerMovedBeyondThreshold } from '../../core/peek';
 import type { ChromeGroupColor, EasyTabSettings, ViewMode } from '../../core/types';
 
 interface LivePreviewProps {
@@ -185,6 +187,8 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
         {sec.rows.map((row) => (
           <div
             key={row.id}
+            role="option"
+            data-selected={row.selected ? 'true' : 'false'}
             style={{
               height: 'calc(var(--et-row-height) - 4px)',
               paddingLeft: '7px',
@@ -226,20 +230,100 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
   // Scale sidebar preview width gently from setting (180..320 -> 130..186)
   const previewSidebarPx = Math.round(130 + ((settings.sidebarWidth - 180) / 140) * 56);
   const showPeekMock = settings.previewMode === 'peek';
+  const canDemoGhost = showPeekMock && settings.peekAutoGhost;
+
+  const [demoGhost, setDemoGhost] = useState(false);
+  const demoHoveringRef = useRef(false);
+  const demoTimerRef = useRef<number | null>(null);
+  const demoOriginPosRef = useRef<{ x: number; y: number } | null>(null);
+  const demoLastPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  const clearDemoTimer = () => {
+    if (demoTimerRef.current !== null) {
+      window.clearTimeout(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
+  };
+
+  const armDemoTimer = () => {
+    if (!canDemoGhost || !demoHoveringRef.current) return;
+    clearDemoTimer();
+    demoTimerRef.current = window.setTimeout(() => {
+      demoTimerRef.current = null;
+      if (demoLastPosRef.current) {
+        demoOriginPosRef.current = { ...demoLastPosRef.current };
+      }
+      setDemoGhost(true);
+    }, settings.peekGhostDelayMs);
+  };
+
+  useEffect(() => {
+    clearDemoTimer();
+    setDemoGhost(false);
+    if (canDemoGhost && demoHoveringRef.current) {
+      armDemoTimer();
+    }
+    return () => clearDemoTimer();
+  }, [
+    canDemoGhost,
+    settings.peekGhostDelayMs,
+    settings.peekGhostDurationMs,
+    settings.peekGhostDepth,
+  ]);
+
+  const ghostVars = showPeekMock
+    ? buildGhostStyleVars(settings.peekGhostDurationMs, settings.peekGhostDepth)
+    : undefined;
 
   return (
-    <div class="opt-preview-stage">
+    <div class="opt-preview-stage relative">
+      {canDemoGhost && (
+        <span class="pointer-events-none absolute right-[12px] top-[10px] z-10 rounded-full bg-[rgba(15,23,42,0.52)] px-[8px] py-[2px] text-[10px] font-medium text-white backdrop-blur-sm">
+          {t('optLivePreviewGhostHint')}
+        </span>
+      )}
       <div
         data-theme={resolvedTheme}
         data-accent={settings.accentColor}
         data-glass={settings.glassStyle}
         data-density={settings.density}
         data-peek-opacity={showPeekMock ? settings.peekOpacity : undefined}
+        data-ghost={canDemoGhost && demoGhost ? 'true' : 'false'}
+        data-ghost-depth={showPeekMock ? settings.peekGhostDepth : undefined}
+        style={ghostVars as Record<string, string> | undefined}
+        onMouseEnter={(e) => {
+          demoHoveringRef.current = true;
+          demoLastPosRef.current = { x: e.clientX, y: e.clientY };
+          armDemoTimer();
+        }}
+        onMouseMove={(e) => {
+          const current = { x: e.clientX, y: e.clientY };
+          if (demoGhost) {
+            if (
+              !demoOriginPosRef.current ||
+              hasPointerMovedBeyondThreshold(demoOriginPosRef.current, current, 8)
+            ) {
+              setDemoGhost(false);
+              armDemoTimer();
+            }
+          } else if (
+            !demoLastPosRef.current ||
+            hasPointerMovedBeyondThreshold(demoLastPosRef.current, current, 6)
+          ) {
+            armDemoTimer();
+          }
+          demoLastPosRef.current = current;
+        }}
+        onMouseLeave={() => {
+          demoHoveringRef.current = false;
+          clearDemoTimer();
+          setDemoGhost(false);
+        }}
         class="et-root et-glass w-full max-w-[560px] rounded-[13px] overflow-hidden"
         aria-hidden="true"
       >
         {showPeekMock && (
-          <div class="flex items-center justify-between gap-[6px] border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[10px] py-[4px] text-[9px] font-medium text-[var(--et-accent)]">
+          <div class="et-ghost-fade relative flex items-center justify-between gap-[6px] border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[10px] py-[4px] text-[9px] font-medium text-[var(--et-accent)]">
             <div class="flex min-w-0 items-center gap-[5px]">
               <span class="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--et-accent)]" />
               <span class="truncate">{t('peekBannerHint')}</span>
@@ -247,10 +331,11 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
             <span class="shrink-0 rounded-[4px] border border-[var(--et-accent-ring)] bg-[var(--et-panel-bg)] px-[5px] py-[0.5px] text-[8px] font-semibold">
               {t('peekRestoreBtn')}
             </span>
+            {canDemoGhost && <div class="et-peek-progress" />}
           </div>
         )}
         {settings.showSearchBar && (
-          <div class="flex items-center gap-[7px] border-b border-[var(--et-divider)] px-[11px] py-[7px]">
+          <div class="et-ghost-fade flex items-center gap-[7px] border-b border-[var(--et-divider)] px-[11px] py-[7px]">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" class="shrink-0 text-[var(--et-text-faint)]">
               <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5" />
               <path d="M10.7 10.7L13.7 13.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
@@ -259,7 +344,7 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
           </div>
         )}
 
-        <div class="flex items-center justify-between gap-[6px] border-b border-[var(--et-divider)] px-[9px] py-[5px]">
+        <div class="et-ghost-fade flex items-center justify-between gap-[6px] border-b border-[var(--et-divider)] px-[9px] py-[5px]">
           <div class="flex items-center gap-[2px] rounded-[6px] bg-[var(--et-surface-subtle)] p-[2px]">
             {VIEW_TABS.map((mode) => (
               <span
@@ -290,7 +375,7 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
         </div>
 
         {isGrouped && layout === 'pills' && (
-          <div class="flex items-center gap-[4px] border-b border-[var(--et-divider)] px-[9px] py-[5px]">
+          <div class="et-ghost-fade flex items-center gap-[4px] border-b border-[var(--et-divider)] px-[9px] py-[5px]">
             <span class="rounded-full border border-[var(--et-accent)] bg-[var(--et-accent-fill)] px-[7px] py-[1px] text-[9px] font-medium text-[var(--et-accent)]">
               {t('groupAll')} 3
             </span>
@@ -311,6 +396,8 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
             {demoSections.flatMap((s) => s.rows).map((row) => (
               <div
                 key={row.id}
+                role="option"
+                data-selected={row.selected ? 'true' : 'false'}
                 style={{
                   height: 'calc(var(--et-row-height) - 2px)',
                   paddingLeft: '8px',
@@ -351,7 +438,7 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
           <div class="flex">
             <div
               style={{ width: `${previewSidebarPx}px` }}
-              class="shrink-0 border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[6px] space-y-[3px]"
+              class="et-ghost-fade shrink-0 border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[6px] space-y-[3px]"
             >
               <div
                 data-active="true"

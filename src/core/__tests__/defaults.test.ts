@@ -52,12 +52,26 @@ describe('defaults / mergeSettings', () => {
     expect(DEFAULT_SETTINGS.peekSkipDiscarded).toBe(true);
     expect(DEFAULT_SETTINGS.peekOpacity).toBe('standard');
     expect(DEFAULT_SETTINGS.peekAutoGhost).toBe(true);
+    expect(DEFAULT_SETTINGS.peekGhostDelayMs).toBe(300);
+    expect(DEFAULT_SETTINGS.peekGhostDurationMs).toBe(1800);
+    expect(DEFAULT_SETTINGS.peekGhostDepth).toBe('deep');
     expect(mergeSettings({ peekOpacity: 'sheer' }).peekOpacity).toBe('sheer');
     expect(mergeSettings({ peekOpacity: 'ultra' }).peekOpacity).toBe('ultra');
     expect(mergeSettings({ peekOpacity: 'glass' as unknown as 'standard' }).peekOpacity).toBe(
       'standard',
     );
     expect(mergeSettings({ peekAutoGhost: false }).peekAutoGhost).toBe(false);
+    expect(mergeSettings({ peekGhostDelayMs: 20 }).peekGhostDelayMs).toBe(100);
+    expect(mergeSettings({ peekGhostDelayMs: 3000 }).peekGhostDelayMs).toBe(1500);
+    expect(mergeSettings({ peekGhostDelayMs: 450 }).peekGhostDelayMs).toBe(450);
+    expect(mergeSettings({ peekGhostDurationMs: 100 }).peekGhostDurationMs).toBe(400);
+    expect(mergeSettings({ peekGhostDurationMs: 9000 }).peekGhostDurationMs).toBe(4000);
+    expect(mergeSettings({ peekGhostDurationMs: 2400 }).peekGhostDurationMs).toBe(2400);
+    expect(mergeSettings({ peekGhostDepth: 'gentle' }).peekGhostDepth).toBe('gentle');
+    expect(mergeSettings({ peekGhostDepth: 'invisible' }).peekGhostDepth).toBe('invisible');
+    expect(mergeSettings({ peekGhostDepth: 'bogus' as unknown as 'deep' }).peekGhostDepth).toBe(
+      'deep',
+    );
     expect(mergeSettings({ previewMode: 'off' }).previewMode).toBe('off');
     expect(mergeSettings({ previewMode: 'peek' }).previewMode).toBe('peek');
     expect(mergeSettings({ previewMode: 'popover' as unknown as 'peek' }).previewMode).toBe(
@@ -114,7 +128,10 @@ describe('defaults / mergeSettings', () => {
       peekDock: 'right',
       peekDelay: 'fast',
       peekOpacity: 'sheer',
-      peekAutoGhost: false,
+      peekAutoGhost: true,
+      peekGhostDelayMs: 400,
+      peekGhostDurationMs: 2200,
+      peekGhostDepth: 'invisible',
       peekSkipDiscarded: false,
     });
     const json = serializeSettings(custom);

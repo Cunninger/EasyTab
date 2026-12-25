@@ -14,6 +14,7 @@ export type PreviewTriggerMode = 'hover' | 'hover-and-keyboard';
 export type PeekDockMode = 'center' | 'left' | 'right' | 'remember';
 export type PeekDelayMode = 'fast' | 'balanced' | 'steady';
 export type PeekOpacityMode = 'standard' | 'sheer' | 'ultra';
+export type PeekGhostDepthMode = 'gentle' | 'deep' | 'invisible';
 export type HostMode = 'overlay' | 'popup' | 'window';
 
 export type ChromeGroupColor =
@@ -57,6 +58,9 @@ export interface EasyTabSettings {
   peekDelay: PeekDelayMode;
   peekOpacity: PeekOpacityMode;
   peekAutoGhost: boolean;
+  peekGhostDelayMs: number;
+  peekGhostDurationMs: number;
+  peekGhostDepth: PeekGhostDepthMode;
   peekSkipDiscarded: boolean;
 }
 

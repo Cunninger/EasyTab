@@ -5,6 +5,7 @@ import { buildGroupedSections } from '../../core/grouping';
 import { t } from '../../core/i18n';
 import { getInitialSelectionIndex } from '../../core/mru';
 import {
+  buildGhostStyleVars,
   computePeekOverlayWidth,
   getPeekHoverDelayMs,
   hasPointerMovedBeyondThreshold,
@@ -154,6 +155,9 @@ export function SwitcherApp({
     restoreState?.pointer ?? null,
   );
   const lastPeekedTabIdRef = useRef<number | null>(restoreState?.activePeekTabId ?? null);
+  const hasPeekActivityRef = useRef<boolean>(
+    restoreState?.activePeekTabId !== null && restoreState?.activePeekTabId !== undefined,
+  );
   const hasUserNavigatedRef = useRef(false);
   const lastStepSignalRef = useRef(stepSignal);
   const prevViewModeRef = useRef<ViewMode>(viewMode);
@@ -231,7 +235,14 @@ export function SwitcherApp({
   }, [cancelGhostTimer]);
 
   const scheduleAutoGhost = useCallback(() => {
-    if (!isOverlayPeek || !settings.peekAutoGhost || groupMenuTab !== null) return;
+    if (
+      !isOverlayPeek ||
+      !settings.peekAutoGhost ||
+      groupMenuTab !== null ||
+      !hasPeekActivityRef.current
+    ) {
+      return;
+    }
     cancelGhostTimer();
     ghostTimerRef.current = window.setTimeout(() => {
       ghostTimerRef.current = null;
@@ -239,8 +250,21 @@ export function SwitcherApp({
         ghostOriginPointerRef.current = { ...lastPointerRef.current };
       }
       setGhostActive(true);
-    }, 320);
-  }, [isOverlayPeek, settings.peekAutoGhost, groupMenuTab, cancelGhostTimer]);
+    }, settings.peekGhostDelayMs);
+  }, [
+    isOverlayPeek,
+    settings.peekAutoGhost,
+    settings.peekGhostDelayMs,
+    groupMenuTab,
+    cancelGhostTimer,
+  ]);
+
+  const handleUserActivity = useCallback(() => {
+    wakeFromGhost();
+    if (hasPeekActivityRef.current) {
+      scheduleAutoGhost();
+    }
+  }, [wakeFromGhost, scheduleAutoGhost]);
 
   useLayoutEffect(() => {
     if (!restoreState) return;
@@ -369,6 +393,7 @@ export function SwitcherApp({
     (tab: TabItem, flatIndex: number) => {
       setSelectedIndex((prev) => (prev === flatIndex ? prev : flatIndex));
       if (!peekMode) return;
+      hasPeekActivityRef.current = true;
       schedulePeekTab(tab, getPeekHoverDelayMs(settings.peekDelay), flatIndex);
     },
     [peekMode, schedulePeekTab, settings.peekDelay],
@@ -387,14 +412,15 @@ export function SwitcherApp({
       if (ghostActiveRef.current) {
         if (
           !ghostOriginPointerRef.current ||
-          hasPointerMovedBeyondThreshold(ghostOriginPointerRef.current, current, 10)
+          hasPointerMovedBeyondThreshold(ghostOriginPointerRef.current, current, 8)
         ) {
           wakeFromGhost();
+          scheduleAutoGhost();
         }
       } else if (
-        ghostTimerRef.current !== null &&
-        lastPointerRef.current &&
-        hasPointerMovedBeyondThreshold(lastPointerRef.current, current, 10)
+        hasPeekActivityRef.current &&
+        (!lastPointerRef.current ||
+          hasPointerMovedBeyondThreshold(lastPointerRef.current, current, 6))
       ) {
         scheduleAutoGhost();
       }
@@ -550,7 +576,8 @@ export function SwitcherApp({
     }
     const tab = visibleTabs[selectedIndex];
     if (tab) {
-      schedulePeekTab(tab, Math.min(70, getPeekHoverDelayMs(settings.peekDelay)));
+      hasPeekActivityRef.current = true;
+      schedulePeekTab(tab, Math.min(70, getPeekHoverDelayMs(settings.peekDelay)), selectedIndex);
     }
   }, [
     peekMode,
@@ -1029,6 +1056,9 @@ export function SwitcherApp({
   );
 
   const useGridCols = hostMode !== 'popup' && groupLayout === 'grid';
+  const ghostVars = isOverlayPeek
+    ? buildGhostStyleVars(settings.peekGhostDurationMs, settings.peekGhostDepth)
+    : undefined;
 
   return (
     <div
@@ -1040,9 +1070,10 @@ export function SwitcherApp({
       data-density={settings.density}
       data-peek-opacity={isOverlayPeek ? settings.peekOpacity : undefined}
       data-ghost={isOverlayPeek && ghostActive ? 'true' : 'false'}
+      data-ghost-depth={isOverlayPeek ? settings.peekGhostDepth : undefined}
       onMouseMove={handlePanelMouseMove}
-      onWheel={wakeFromGhost}
-      onKeyDown={wakeFromGhost}
+      onWheel={handleUserActivity}
+      onKeyDown={handleUserActivity}
       style={
         hostMode === 'overlay'
           ? {
@@ -1050,10 +1081,11 @@ export function SwitcherApp({
               height: overlayHeight,
               maxWidth: isOverlayPeek && !isCenteredOverlayPeek ? 'min(660px, 92vw)' : '94vw',
               maxHeight: 'calc(100vh - 48px)',
+              ...(ghostVars as Record<string, string>),
             }
           : undefined
       }
-      class={`et-root relative flex flex-col overflow-hidden outline-none transition-[width] duration-150 ${
+      class={`et-root relative flex flex-col overflow-hidden outline-none ${
         hostMode === 'overlay'
           ? 'rounded-[15px] et-glass'
           : 'h-screen w-full bg-[var(--et-panel-bg)]'
@@ -1062,7 +1094,7 @@ export function SwitcherApp({
       {/* Live Peek dynamic status bar + one-click restore */}
       {peekMode && (
         <div
-          class={`et-ghost-fade shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[5px] text-[11px] font-medium ${
+          class={`et-ghost-fade relative shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[5px] text-[11px] font-medium ${
             isSkippedBanner
               ? 'bg-[var(--et-surface-subtle)] text-[var(--et-text-muted)]'
               : 'bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
@@ -1088,6 +1120,9 @@ export function SwitcherApp({
           >
             {t('peekRestoreBtn')}
           </button>
+          {isOverlayPeek && settings.peekAutoGhost && (
+            <div class="et-peek-progress" aria-hidden="true" />
+          )}
         </div>
       )}
 

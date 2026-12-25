@@ -1,4 +1,10 @@
-import type { GroupLayoutMode, PanelSizeMode, PeekDelayMode, PeekDockMode } from './types';
+import type {
+  GroupLayoutMode,
+  PanelSizeMode,
+  PeekDelayMode,
+  PeekDockMode,
+  PeekGhostDepthMode,
+} from './types';
 
 export interface WindowRectInput {
   left?: number;
@@ -192,4 +198,57 @@ export function hasPointerMovedBeyondThreshold(
   thresholdPx = 10,
 ): boolean {
   return Math.hypot(current.x - origin.x, current.y - origin.y) >= thresholdPx;
+}
+
+export interface GhostDepthProfile {
+  blurPx: number;
+  saturatePct: number;
+  chromeOpacity: number;
+  inactiveRowOpacity: number;
+  activeRowOpacity: number;
+}
+
+export function getGhostDepthProfile(depth: PeekGhostDepthMode): GhostDepthProfile {
+  switch (depth) {
+    case 'gentle':
+      return {
+        blurPx: 3,
+        saturatePct: 115,
+        chromeOpacity: 0.42,
+        inactiveRowOpacity: 0.38,
+        activeRowOpacity: 1,
+      };
+    case 'invisible':
+      return {
+        blurPx: 0,
+        saturatePct: 100,
+        chromeOpacity: 0.02,
+        inactiveRowOpacity: 0.02,
+        activeRowOpacity: 0.22,
+      };
+    case 'deep':
+    default:
+      return {
+        blurPx: 0,
+        saturatePct: 100,
+        chromeOpacity: 0.12,
+        inactiveRowOpacity: 0.1,
+        activeRowOpacity: 0.94,
+      };
+  }
+}
+
+export function buildGhostStyleVars(
+  durationMs: number,
+  depth: PeekGhostDepthMode,
+): Record<string, string> {
+  const profile = getGhostDepthProfile(depth);
+  return {
+    '--et-ghost-duration': `${Math.max(400, Math.round(durationMs))}ms`,
+    '--et-ghost-blur': `${profile.blurPx}px`,
+    '--et-ghost-sat': `${profile.saturatePct}%`,
+    '--et-ghost-chrome-opacity': String(profile.chromeOpacity),
+    '--et-ghost-row-opacity': String(profile.inactiveRowOpacity),
+    '--et-ghost-active-opacity': String(profile.activeRowOpacity),
+  };
 }

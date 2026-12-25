@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildGhostStyleVars,
   buildRestoreTargets,
   computePeekOverlayWidth,
   computePeekWindowBounds,
+  getGhostDepthProfile,
   getOverlayDockAlignment,
   getPeekHoverDelayMs,
   hasPointerMovedBeyondThreshold,
@@ -162,5 +164,21 @@ describe('peek helpers', () => {
     expect(hasPointerMovedBeyondThreshold({ x: 100, y: 100 }, { x: 106, y: 107 }, 10)).toBe(false);
     expect(hasPointerMovedBeyondThreshold({ x: 100, y: 100 }, { x: 106, y: 108 }, 10)).toBe(true);
     expect(hasPointerMovedBeyondThreshold({ x: 0, y: 0 }, { x: 10, y: 0 }, 10)).toBe(true);
+  });
+
+  it('builds progressive ghost depth profiles and CSS variables accurately', () => {
+    expect(getGhostDepthProfile('gentle').blurPx).toBe(3);
+    expect(getGhostDepthProfile('deep').blurPx).toBe(0);
+    expect(getGhostDepthProfile('invisible').activeRowOpacity).toBeLessThan(0.3);
+
+    const vars = buildGhostStyleVars(1800, 'deep');
+    expect(vars).toEqual({
+      '--et-ghost-duration': '1800ms',
+      '--et-ghost-blur': '0px',
+      '--et-ghost-sat': '100%',
+      '--et-ghost-chrome-opacity': '0.12',
+      '--et-ghost-row-opacity': '0.1',
+      '--et-ghost-active-opacity': '0.94',
+    });
   });
 });

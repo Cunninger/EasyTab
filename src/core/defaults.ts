@@ -8,6 +8,7 @@ import type {
   PanelSizeMode,
   PeekDelayMode,
   PeekDockMode,
+  PeekGhostDepthMode,
   PeekOpacityMode,
   PresentationMode,
   PreviewMode,
@@ -54,6 +55,9 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   peekDelay: 'balanced',
   peekOpacity: 'standard',
   peekAutoGhost: true,
+  peekGhostDelayMs: 300,
+  peekGhostDurationMs: 1800,
+  peekGhostDepth: 'deep',
   peekSkipDiscarded: true,
 };
 
@@ -80,6 +84,7 @@ const VALID_PREVIEW_TRIGGER: readonly PreviewTriggerMode[] = ['hover', 'hover-an
 const VALID_PEEK_DOCK: readonly PeekDockMode[] = ['center', 'left', 'right', 'remember'];
 const VALID_PEEK_DELAY: readonly PeekDelayMode[] = ['fast', 'balanced', 'steady'];
 const VALID_PEEK_OPACITY: readonly PeekOpacityMode[] = ['standard', 'sheer', 'ultra'];
+const VALID_PEEK_GHOST_DEPTH: readonly PeekGhostDepthMode[] = ['gentle', 'deep', 'invisible'];
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
@@ -159,6 +164,23 @@ export function mergeSettings(
     peekDelay: pickEnum(input.peekDelay, VALID_PEEK_DELAY, DEFAULT_SETTINGS.peekDelay),
     peekOpacity: pickEnum(input.peekOpacity, VALID_PEEK_OPACITY, DEFAULT_SETTINGS.peekOpacity),
     peekAutoGhost: pickBoolean(input.peekAutoGhost, DEFAULT_SETTINGS.peekAutoGhost),
+    peekGhostDelayMs: clampInt(
+      input.peekGhostDelayMs,
+      100,
+      1500,
+      DEFAULT_SETTINGS.peekGhostDelayMs,
+    ),
+    peekGhostDurationMs: clampInt(
+      input.peekGhostDurationMs,
+      400,
+      4000,
+      DEFAULT_SETTINGS.peekGhostDurationMs,
+    ),
+    peekGhostDepth: pickEnum(
+      input.peekGhostDepth,
+      VALID_PEEK_GHOST_DEPTH,
+      DEFAULT_SETTINGS.peekGhostDepth,
+    ),
     peekSkipDiscarded: pickBoolean(input.peekSkipDiscarded, DEFAULT_SETTINGS.peekSkipDiscarded),
   };
 }

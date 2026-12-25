@@ -184,8 +184,8 @@
 
 .et-root[data-glass='solid'] .et-glass,
 .et-root[data-glass='solid'].et-glass {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  backdrop-filter: blur(0px) saturate(100%);
+  -webkit-backdrop-filter: blur(0px) saturate(100%);
 }
 
 .et-scroll {
@@ -436,66 +436,170 @@
   -webkit-backdrop-filter: blur(3px) saturate(125%);
 }
 
-/* Auto-Ghost transitions: stay crisp when browsing, fade gracefully while resting on a peeked tab */
+/* Progressive Auto-Ghost: crisp while active, continuous smooth de-fogging while resting on a peeked tab */
 .et-root[data-peek-opacity] {
+  --et-cur-trans: 120ms;
+  --et-cur-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   transition:
     width 150ms ease,
-    background-color 240ms ease,
-    box-shadow 240ms ease,
-    border-color 240ms ease,
-    backdrop-filter 240ms ease;
+    background-color var(--et-cur-trans) var(--et-cur-ease),
+    box-shadow var(--et-cur-trans) var(--et-cur-ease),
+    border-color var(--et-cur-trans) var(--et-cur-ease),
+    backdrop-filter var(--et-cur-trans) var(--et-cur-ease),
+    -webkit-backdrop-filter var(--et-cur-trans) var(--et-cur-ease);
 }
 
-.et-root[data-theme='light'][data-ghost='true'] {
-  --et-panel-bg: rgba(248, 250, 253, 0.14);
-  --et-card-bg: rgba(255, 255, 255, 0.08);
+.et-root[data-peek-opacity][data-ghost='true'] {
+  --et-cur-trans: var(--et-ghost-duration, 1800ms);
+  --et-cur-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.et-root[data-peek-opacity] .et-group-card,
+.et-root[data-peek-opacity] .et-group-card > div:first-child,
+.et-root[data-peek-opacity] .et-group-card::before {
+  transition:
+    background-color var(--et-cur-trans, 120ms) var(--et-cur-ease, ease),
+    border-color var(--et-cur-trans, 120ms) var(--et-cur-ease, ease),
+    box-shadow var(--et-cur-trans, 120ms) var(--et-cur-ease, ease),
+    opacity var(--et-cur-trans, 120ms) var(--et-cur-ease, ease);
+}
+
+/* Depth 1: Gentle (retains light glass & readable titles) */
+.et-root[data-theme='light'][data-ghost='true'][data-ghost-depth='gentle'] {
+  --et-panel-bg: rgba(248, 250, 253, 0.24);
+  --et-card-bg: rgba(255, 255, 255, 0.14);
   --et-card-header-bg: transparent;
   --et-card-border: rgba(15, 23, 42, 0.06);
-  --et-card-shadow: none;
-  --et-sidebar-bg: rgba(248, 250, 253, 0.08);
-  --et-panel-border: rgba(255, 255, 255, 0.36);
-  --et-panel-shadow: 0 12px 32px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --et-card-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-sidebar-bg: rgba(248, 250, 253, 0.12);
+  --et-panel-border: rgba(255, 255, 255, 0.42);
+  --et-panel-shadow: 0 12px 32px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.07);
   --et-ghost-active-bg: rgba(255, 255, 255, 0.9);
   --et-divider: rgba(15, 23, 42, 0.045);
 }
-
-.et-root[data-theme='dark'][data-ghost='true'] {
-  --et-panel-bg: rgba(16, 18, 24, 0.16);
-  --et-card-bg: rgba(255, 255, 255, 0.025);
+.et-root[data-theme='dark'][data-ghost='true'][data-ghost-depth='gentle'] {
+  --et-panel-bg: rgba(16, 18, 24, 0.26);
+  --et-card-bg: rgba(255, 255, 255, 0.045);
   --et-card-header-bg: transparent;
   --et-card-border: rgba(255, 255, 255, 0.06);
-  --et-card-shadow: none;
-  --et-sidebar-bg: rgba(12, 14, 20, 0.08);
-  --et-panel-border: rgba(255, 255, 255, 0.1);
+  --et-card-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-sidebar-bg: rgba(12, 14, 20, 0.14);
+  --et-panel-border: rgba(255, 255, 255, 0.12);
   --et-panel-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --et-ghost-active-bg: rgba(28, 32, 42, 0.88);
   --et-divider: rgba(255, 255, 255, 0.045);
 }
 
+/* Depth 2: Deep (default 3-stage — 0px blur, razor-sharp webpage behind, active row anchored) */
+.et-root[data-theme='light'][data-ghost='true'],
+.et-root[data-theme='light'][data-ghost='true'][data-ghost-depth='deep'] {
+  --et-panel-bg: rgba(248, 250, 253, 0.05);
+  --et-card-bg: rgba(255, 255, 255, 0.02);
+  --et-card-header-bg: transparent;
+  --et-card-border: rgba(15, 23, 42, 0.03);
+  --et-card-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-sidebar-bg: rgba(248, 250, 253, 0.03);
+  --et-panel-border: rgba(255, 255, 255, 0.22);
+  --et-panel-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  --et-ghost-active-bg: rgba(255, 255, 255, 0.82);
+  --et-divider: rgba(15, 23, 42, 0.02);
+}
+.et-root[data-theme='dark'][data-ghost='true'],
+.et-root[data-theme='dark'][data-ghost='true'][data-ghost-depth='deep'] {
+  --et-panel-bg: rgba(16, 18, 24, 0.07);
+  --et-card-bg: rgba(255, 255, 255, 0.015);
+  --et-card-header-bg: transparent;
+  --et-card-border: rgba(255, 255, 255, 0.03);
+  --et-card-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-sidebar-bg: rgba(12, 14, 20, 0.03);
+  --et-panel-border: rgba(255, 255, 255, 0.07);
+  --et-panel-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --et-ghost-active-bg: rgba(28, 32, 42, 0.8);
+  --et-divider: rgba(255, 255, 255, 0.02);
+}
+
+/* Depth 3: Invisible (melts nearly completely out of sight) */
+.et-root[data-theme='light'][data-ghost='true'][data-ghost-depth='invisible'] {
+  --et-panel-bg: rgba(248, 250, 253, 0.01);
+  --et-card-bg: rgba(255, 255, 255, 0);
+  --et-card-header-bg: transparent;
+  --et-card-border: rgba(15, 23, 42, 0.01);
+  --et-card-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-sidebar-bg: rgba(248, 250, 253, 0);
+  --et-panel-border: rgba(15, 23, 42, 0.04);
+  --et-panel-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-ghost-active-bg: rgba(255, 255, 255, 0.25);
+  --et-divider: rgba(15, 23, 42, 0.01);
+}
+.et-root[data-theme='dark'][data-ghost='true'][data-ghost-depth='invisible'] {
+  --et-panel-bg: rgba(16, 18, 24, 0.015);
+  --et-card-bg: rgba(255, 255, 255, 0);
+  --et-card-header-bg: transparent;
+  --et-card-border: rgba(255, 255, 255, 0.01);
+  --et-card-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-sidebar-bg: rgba(12, 14, 20, 0);
+  --et-panel-border: rgba(255, 255, 255, 0.04);
+  --et-panel-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  --et-ghost-active-bg: rgba(28, 32, 42, 0.28);
+  --et-divider: rgba(255, 255, 255, 0.01);
+}
+
 .et-root[data-ghost='true'].et-glass,
 .et-root[data-ghost='true'] .et-glass {
-  backdrop-filter: blur(2px) saturate(110%);
-  -webkit-backdrop-filter: blur(2px) saturate(110%);
+  backdrop-filter: blur(var(--et-ghost-blur, 0px)) saturate(var(--et-ghost-sat, 100%));
+  -webkit-backdrop-filter: blur(var(--et-ghost-blur, 0px)) saturate(var(--et-ghost-sat, 100%));
 }
 
-.et-ghost-fade {
-  transition: opacity 200ms ease;
+.et-root[data-ghost='true'] .et-group-card::before {
+  opacity: var(--et-ghost-chrome-opacity, 0.12);
 }
 
-.et-root[data-ghost='true'] .et-ghost-fade {
-  opacity: 0.3;
+.et-root[data-peek-opacity] .et-ghost-fade,
+.et-root[data-peek-opacity] .et-group-card > div:first-child {
+  transition: opacity var(--et-cur-trans, 120ms) var(--et-cur-ease, ease);
 }
 
-.et-root[data-ghost='true'] [role='option'] {
-  transition: opacity 200ms ease, background-color 180ms ease;
+.et-root[data-ghost='true'] .et-ghost-fade,
+.et-root[data-ghost='true'] .et-group-card > div:first-child {
+  opacity: var(--et-ghost-chrome-opacity, 0.12);
+}
+
+.et-root[data-peek-opacity] [role='option'] {
+  transition:
+    opacity var(--et-cur-trans, 120ms) var(--et-cur-ease, ease),
+    background-color var(--et-cur-trans, 120ms) var(--et-cur-ease, ease),
+    box-shadow var(--et-cur-trans, 120ms) var(--et-cur-ease, ease);
 }
 
 .et-root[data-ghost='true'] [role='option'][data-selected='false'] {
-  opacity: 0.26;
+  opacity: var(--et-ghost-row-opacity, 0.1);
 }
 
 .et-root[data-ghost='true'] [role='option'][data-selected='true'] {
-  opacity: 1 !important;
+  opacity: var(--et-ghost-active-opacity, 0.94) !important;
   background-color: var(--et-ghost-active-bg) !important;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12), 0 0 0 1px var(--et-accent-fill) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--et-accent-fill) !important;
+}
+
+/* Progressive de-fog indicator hairline along the Live Peek banner */
+.et-peek-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: var(--et-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 120ms ease-out, opacity 120ms ease-out;
+}
+
+.et-root[data-ghost='true'] .et-peek-progress {
+  transform: scaleX(1);
+  opacity: 0.72;
+  transition:
+    transform var(--et-ghost-duration, 1800ms) linear,
+    opacity 220ms ease;
 }

@@ -587,10 +587,40 @@
     "message": "Ultra"
   },
   "optPeekAutoGhost": {
-    "message": "Auto-ghost on hover"
+    "message": "Progressive clear on dwell"
   },
   "optPeekAutoGhostDesc": {
-    "message": "Stay crisp while browsing, gently fade the panel when resting on a tab to reveal the page behind, and snap back on movement."
+    "message": "3-stage progressive reveal: starts crisp, continuously clears blur and surface mist the longer you rest so the page behind gets sharper, and snaps back on movement."
+  },
+  "optPeekGhostDelay": {
+    "message": "Dwell delay before fade"
+  },
+  "optPeekGhostDelayDesc": {
+    "message": "How long the pointer rests still before progressive clearing begins (Stage 1 crisp hold)."
+  },
+  "optPeekGhostDuration": {
+    "message": "Progressive clear duration"
+  },
+  "optPeekGhostDurationDesc": {
+    "message": "Duration of the continuous de-fogging curve from crisp panel to target clarity."
+  },
+  "optPeekGhostDepth": {
+    "message": "Final clarity depth"
+  },
+  "optPeekGhostDepthDesc": {
+    "message": "Target clarity once settled: Deep removes blur completely while keeping the active row anchored."
+  },
+  "optPeekGhostGentle": {
+    "message": "Gentle"
+  },
+  "optPeekGhostDeep": {
+    "message": "Deep HD"
+  },
+  "optPeekGhostInvisible": {
+    "message": "Invisible"
+  },
+  "optLivePreviewGhostHint": {
+    "message": "Rest pointer on card to demo progressive clear"
   },
   "peekStatusSkippedRestricted": {
     "message": "Restricted page: $1 (click to switch)",

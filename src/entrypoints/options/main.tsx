@@ -19,6 +19,7 @@ import type {
   PanelSizeMode,
   PeekDelayMode,
   PeekDockMode,
+  PeekGhostDepthMode,
   PeekOpacityMode,
   PresentationMode,
   PreviewTriggerMode,
@@ -442,7 +443,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.9.2'}
+                  : '0.10.0'}
               </div>
             </div>
           </div>
@@ -926,6 +927,56 @@ function OptionsApp() {
                         label={t('optPeekAutoGhost')}
                       />
                     </SettingRow>
+
+                    {settings.peekAutoGhost && (
+                      <>
+                        <SettingRow
+                          label={t('optPeekGhostDelay')}
+                          description={t('optPeekGhostDelayDesc')}
+                        >
+                          <Stepper
+                            ariaLabel={t('optPeekGhostDelay')}
+                            value={settings.peekGhostDelayMs}
+                            min={100}
+                            max={1500}
+                            step={100}
+                            suffix="ms"
+                            onChange={(v) => void update('peekGhostDelayMs', v)}
+                          />
+                        </SettingRow>
+
+                        <SettingRow
+                          label={t('optPeekGhostDuration')}
+                          description={t('optPeekGhostDurationDesc')}
+                        >
+                          <Stepper
+                            ariaLabel={t('optPeekGhostDuration')}
+                            value={settings.peekGhostDurationMs}
+                            min={400}
+                            max={4000}
+                            step={200}
+                            suffix="ms"
+                            onChange={(v) => void update('peekGhostDurationMs', v)}
+                          />
+                        </SettingRow>
+
+                        <SettingRow
+                          label={t('optPeekGhostDepth')}
+                          description={t('optPeekGhostDepthDesc')}
+                        >
+                          <SegmentedControl<PeekGhostDepthMode>
+                            ariaLabel={t('optPeekGhostDepth')}
+                            value={settings.peekGhostDepth}
+                            onChange={(v) => void update('peekGhostDepth', v)}
+                            options={[
+                              { value: 'gentle', label: t('optPeekGhostGentle') },
+                              { value: 'deep', label: t('optPeekGhostDeep') },
+                              { value: 'invisible', label: t('optPeekGhostInvisible') },
+                            ]}
+                          />
+                        </SettingRow>
+                      </>
+                    )}
 
                     <SettingRow
                       label={t('optPeekSkipDiscarded')}

@@ -587,10 +587,40 @@
     "message": "极透"
   },
   "optPeekAutoGhost": {
-    "message": "停稳自动渐透"
+    "message": "停留渐进退雾（越久越清晰）"
   },
   "optPeekAutoGhostDesc": {
-    "message": "平时保持清晰方便挑选，鼠标停稳预览背后网页时自动淡化面板，移动鼠标立刻恢复清晰。"
+    "message": "三段式连续过渡：刚悬停保持面板清晰，持续停留时毛玻璃与底色平滑散开，背后网页越来越高清，动一下鼠标瞬间恢复。"
+  },
+  "optPeekGhostDelay": {
+    "message": "起步停留时间"
+  },
+  "optPeekGhostDelayDesc": {
+    "message": "鼠标停稳多久后开始逐渐退去面板薄雾（第一阶段清晰停驻时长）。"
+  },
+  "optPeekGhostDuration": {
+    "message": "渐清过渡时长"
+  },
+  "optPeekGhostDurationDesc": {
+    "message": "面板从清晰连续褪至目标透视深度的动画时长，越长退雾越舒缓。"
+  },
+  "optPeekGhostDepth": {
+    "message": "最终透视深度"
+  },
+  "optPeekGhostDepthDesc": {
+    "message": "退雾完成后的透底程度：深度高清会彻底消除模糊并仅保留当前选中行锚点。"
+  },
+  "optPeekGhostGentle": {
+    "message": "轻透保留"
+  },
+  "optPeekGhostDeep": {
+    "message": "深度高清"
+  },
+  "optPeekGhostInvisible": {
+    "message": "完全隐形"
+  },
+  "optLivePreviewGhostHint": {
+    "message": "鼠标停在卡片上即可体验渐进退雾"
   },
   "peekStatusSkippedRestricted": {
     "message": "受限页无法叠加透明浮层：$1（点击直接跳转）",
