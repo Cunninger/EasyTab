@@ -16,6 +16,8 @@ import type {
   GroupLayoutMode,
   PanelSizeMode,
   PresentationMode,
+  PreviewMode,
+  PreviewTriggerMode,
   TabScope,
   ThemeMode,
   TriggerMode,
@@ -396,7 +398,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.5.0'}
+                  : '0.6.0'}
               </div>
             </div>
           </div>
@@ -799,6 +801,38 @@ function OptionsApp() {
                     label={t('optShowQuickNumbers')}
                   />
                 </SettingRow>
+              </section>
+
+              <section class="opt-group">
+                <SettingRow label={t('optPreviewMode')} description={t('optPreviewModeDesc')}>
+                  <SegmentedControl<PreviewMode>
+                    ariaLabel={t('optPreviewMode')}
+                    value={settings.previewMode}
+                    onChange={(v) => void update('previewMode', v)}
+                    options={[
+                      { value: 'off', label: t('optPreviewOff') },
+                      { value: 'popover', label: t('optPreviewPopover') },
+                      { value: 'pane', label: t('optPreviewPane') },
+                    ]}
+                  />
+                </SettingRow>
+
+                {settings.previewMode !== 'off' && (
+                  <SettingRow
+                    label={t('optPreviewTrigger')}
+                    description={t('optPreviewTriggerDesc')}
+                  >
+                    <SegmentedControl<PreviewTriggerMode>
+                      ariaLabel={t('optPreviewTrigger')}
+                      value={settings.previewTrigger}
+                      onChange={(v) => void update('previewTrigger', v)}
+                      options={[
+                        { value: 'hover', label: t('optPreviewTriggerHover') },
+                        { value: 'hover-and-keyboard', label: t('optPreviewTriggerBoth') },
+                      ]}
+                    />
+                  </SettingRow>
+                )}
               </section>
             </>
           )}

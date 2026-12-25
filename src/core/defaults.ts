@@ -7,6 +7,8 @@ import type {
   GroupLayoutMode,
   PanelSizeMode,
   PresentationMode,
+  PreviewMode,
+  PreviewTriggerMode,
   TabScope,
   ThemeMode,
   TriggerMode,
@@ -15,6 +17,7 @@ import type {
 
 export const SETTINGS_STORAGE_KEY = 'easytab_settings_v1';
 export const MRU_SESSION_KEY = 'easytab_mru_v1';
+export const THUMBNAILS_SESSION_KEY = 'easytab_thumbnails_v1';
 export const COMMAND_TOGGLE_SWITCHER = 'toggle-switcher';
 export const DEFAULT_SHORTCUT = 'Alt+Q';
 
@@ -42,6 +45,8 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   showWindowBadge: true,
   showGroupBadge: true,
   showQuickNumbers: true,
+  previewMode: 'popover',
+  previewTrigger: 'hover',
 };
 
 const VALID_PRESENTATION: readonly PresentationMode[] = ['overlay', 'popup'];
@@ -62,6 +67,8 @@ const VALID_ACCENT: readonly AccentColorMode[] = [
 const VALID_GLASS: readonly GlassStyleMode[] = ['frosted', 'crystal', 'solid'];
 const VALID_PANEL_SIZE: readonly PanelSizeMode[] = ['compact', 'standard', 'wide'];
 const VALID_DENSITY: readonly DensityMode[] = ['compact', 'comfortable'];
+const VALID_PREVIEW_MODE: readonly PreviewMode[] = ['off', 'popover', 'pane'];
+const VALID_PREVIEW_TRIGGER: readonly PreviewTriggerMode[] = ['hover', 'hover-and-keyboard'];
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
@@ -131,6 +138,12 @@ export function mergeSettings(
     showWindowBadge: pickBoolean(input.showWindowBadge, DEFAULT_SETTINGS.showWindowBadge),
     showGroupBadge: pickBoolean(input.showGroupBadge, DEFAULT_SETTINGS.showGroupBadge),
     showQuickNumbers: pickBoolean(input.showQuickNumbers, DEFAULT_SETTINGS.showQuickNumbers),
+    previewMode: pickEnum(input.previewMode, VALID_PREVIEW_MODE, DEFAULT_SETTINGS.previewMode),
+    previewTrigger: pickEnum(
+      input.previewTrigger,
+      VALID_PREVIEW_TRIGGER,
+      DEFAULT_SETTINGS.previewTrigger,
+    ),
   };
 }
 

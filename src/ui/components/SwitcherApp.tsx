@@ -6,12 +6,14 @@ import { t } from '../../core/i18n';
 import { getInitialSelectionIndex } from '../../core/mru';
 import { filterAndRankTabs } from '../../core/search';
 import { formatAltShortcut } from '../../core/shortcut';
+import { computePopoverPosition } from '../../core/thumbnail';
 import type {
   ChromeGroupColor,
   DomainAutoGroupResult,
   DomainGranularity,
   GroupLayoutMode,
   HostMode,
+  PreviewMode,
   SwitcherSnapshot,
   TabGroupInfo,
   TabItem,
@@ -23,6 +25,7 @@ import { useKeyboardNav } from '../hooks/useKeyboardNav';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
 import { GroupHeader, isValidFaviconUrl } from './GroupHeader';
 import { GroupMenu } from './GroupMenu';
+import { TabPreviewCard } from './TabPreviewCard';
 import { TabRow } from './TabRow';
 
 const VIEW_MODES: readonly ViewMode[] = ['mru', 'tabGroups', 'window', 'domain'];
@@ -50,21 +53,21 @@ function computeOverlayWidth(
   isGroupedView: boolean,
   groupLayout: GroupLayoutMode,
   panelSize: 'compact' | 'standard' | 'wide',
+  includePreviewPane = false,
 ): string {
+  let base: number;
   if (!isGroupedView || groupLayout === 'cards' || groupLayout === 'pills') {
-    if (panelSize === 'compact') return '520px';
-    if (panelSize === 'wide') return '680px';
-    return '600px';
+    base = panelSize === 'compact' ? 520 : panelSize === 'wide' ? 680 : 600;
+  } else if (groupLayout === 'sidebar') {
+    base = panelSize === 'compact' ? 720 : panelSize === 'wide' ? 960 : 840;
+  } else {
+    // grid
+    base = panelSize === 'compact' ? 780 : panelSize === 'wide' ? 1020 : 880;
   }
-  if (groupLayout === 'sidebar') {
-    if (panelSize === 'compact') return '720px';
-    if (panelSize === 'wide') return '960px';
-    return '840px';
+  if (includePreviewPane) {
+    base += 268;
   }
-  // grid
-  if (panelSize === 'compact') return '780px';
-  if (panelSize === 'wide') return '1020px';
-  return '880px';
+  return `${base}px`;
 }
 
 interface SwitcherAppProps {
@@ -88,17 +91,33 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const [groupMenuTab, setGroupMenuTab] = useState<TabItem | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [viewInitialized, setViewInitialized] = useState(false);
+  const [hoveredPreview, setHoveredPreview] = useState<{
+    tab: TabItem;
+    anchorRect: DOMRect;
+  } | null>(null);
+  const [keyboardAnchorRect, setKeyboardAnchorRect] = useState<DOMRect | null>(null);
+  const [activeThumbnail, setActiveThumbnail] = useState<{
+    key: string;
+    url: string | null;
+  }>({ key: '', url: null });
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
   const toastTimerRef = useRef<number | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
+  const previewEnterTimerRef = useRef<number | null>(null);
+  const previewLeaveTimerRef = useRef<number | null>(null);
+  const hoveredPreviewRef = useRef<{ tab: TabItem; anchorRect: DOMRect } | null>(null);
+  const thumbnailMapRef = useRef<Map<string, string | null>>(new Map());
   const lastStepSignalRef = useRef(stepSignal);
 
   const settings = snapshot?.settings ?? DEFAULT_SETTINGS;
   const nativeGroupEnabled = settings.enableNativeGroupActions;
+  const effectivePreviewMode: PreviewMode = hostMode === 'overlay' ? settings.previewMode : 'off';
   const resolvedTheme = useResolvedTheme(settings.theme);
+
+  hoveredPreviewRef.current = hoveredPreview;
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -148,7 +167,64 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       if (hoverTimerRef.current !== null) {
         window.clearTimeout(hoverTimerRef.current);
       }
+      if (previewEnterTimerRef.current !== null) {
+        window.clearTimeout(previewEnterTimerRef.current);
+      }
+      if (previewLeaveTimerRef.current !== null) {
+        window.clearTimeout(previewLeaveTimerRef.current);
+      }
     };
+  }, []);
+
+  const clearPreviewTimers = useCallback(() => {
+    if (previewEnterTimerRef.current !== null) {
+      window.clearTimeout(previewEnterTimerRef.current);
+      previewEnterTimerRef.current = null;
+    }
+    if (previewLeaveTimerRef.current !== null) {
+      window.clearTimeout(previewLeaveTimerRef.current);
+      previewLeaveTimerRef.current = null;
+    }
+  }, []);
+
+  const dismissHoveredPreview = useCallback(() => {
+    clearPreviewTimers();
+    setHoveredPreview(null);
+  }, [clearPreviewTimers]);
+
+  const handleRowHoverEnter = useCallback(
+    (tab: TabItem, el: HTMLDivElement) => {
+      if (effectivePreviewMode === 'off') return;
+      if (previewLeaveTimerRef.current !== null) {
+        window.clearTimeout(previewLeaveTimerRef.current);
+        previewLeaveTimerRef.current = null;
+      }
+      if (previewEnterTimerRef.current !== null) {
+        window.clearTimeout(previewEnterTimerRef.current);
+        previewEnterTimerRef.current = null;
+      }
+      const delay = hoveredPreviewRef.current ? 40 : 160;
+      previewEnterTimerRef.current = window.setTimeout(() => {
+        previewEnterTimerRef.current = null;
+        if (!el.isConnected) return;
+        setHoveredPreview({ tab, anchorRect: el.getBoundingClientRect() });
+      }, delay);
+    },
+    [effectivePreviewMode],
+  );
+
+  const handleRowHoverLeave = useCallback(() => {
+    if (previewEnterTimerRef.current !== null) {
+      window.clearTimeout(previewEnterTimerRef.current);
+      previewEnterTimerRef.current = null;
+    }
+    if (previewLeaveTimerRef.current !== null) {
+      window.clearTimeout(previewLeaveTimerRef.current);
+    }
+    previewLeaveTimerRef.current = window.setTimeout(() => {
+      previewLeaveTimerRef.current = null;
+      setHoveredPreview(null);
+    }, 90);
   }, []);
 
   const cancelSidebarHover = useCallback(() => {
@@ -183,6 +259,10 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   useEffect(() => {
     setSelectedSectionId(null);
   }, [viewMode]);
+
+  useEffect(() => {
+    dismissHoveredPreview();
+  }, [query, viewMode, groupLayout, selectedSectionId, groupMenuTab, dismissHoveredPreview]);
 
   const groupsById = useMemo(() => {
     const map = new Map<number, TabGroupInfo>();
@@ -284,6 +364,92 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     const el = rowRefs.current[selectedIndex];
     el?.scrollIntoView({ block: 'nearest' });
   }, [selectedIndex]);
+
+  useEffect(() => {
+    if (
+      effectivePreviewMode !== 'popover' ||
+      settings.previewTrigger !== 'hover-and-keyboard' ||
+      hoveredPreview !== null ||
+      groupMenuTab !== null ||
+      selectedIndex < 0
+    ) {
+      setKeyboardAnchorRect(null);
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => {
+      const el = rowRefs.current[selectedIndex];
+      if (el && el.isConnected) {
+        setKeyboardAnchorRect(el.getBoundingClientRect());
+      } else {
+        setKeyboardAnchorRect(null);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [
+    effectivePreviewMode,
+    settings.previewTrigger,
+    hoveredPreview,
+    groupMenuTab,
+    selectedIndex,
+    visibleTabs.length,
+    viewMode,
+    groupLayout,
+    selectedSectionId,
+  ]);
+
+  const previewTab = useMemo(() => {
+    if (effectivePreviewMode === 'off' || groupMenuTab !== null) return null;
+    if (hoveredPreview) {
+      return snapshot?.tabs.find((item) => item.id === hoveredPreview.tab.id) ?? hoveredPreview.tab;
+    }
+    if (settings.previewTrigger === 'hover-and-keyboard') {
+      return visibleTabs[selectedIndex] ?? null;
+    }
+    return null;
+  }, [
+    effectivePreviewMode,
+    groupMenuTab,
+    hoveredPreview,
+    snapshot?.tabs,
+    settings.previewTrigger,
+    visibleTabs,
+    selectedIndex,
+  ]);
+
+  const previewKey = previewTab ? `${previewTab.id}:${previewTab.url}` : '';
+
+  useEffect(() => {
+    if (!previewTab || !previewKey || effectivePreviewMode === 'off') {
+      setActiveThumbnail({ key: '', url: null });
+      return;
+    }
+    if (thumbnailMapRef.current.has(previewKey)) {
+      setActiveThumbnail({ key: previewKey, url: thumbnailMapRef.current.get(previewKey) ?? null });
+      return;
+    }
+    let cancelled = false;
+    setActiveThumbnail({ key: previewKey, url: null });
+    void sendRuntimeMessage<string | null>({
+      type: 'GET_TAB_THUMBNAIL',
+      tabId: previewTab.id,
+      url: previewTab.url,
+    })
+      .then((dataUrl) => {
+        const value = typeof dataUrl === 'string' && dataUrl ? dataUrl : null;
+        thumbnailMapRef.current.set(previewKey, value);
+        if (!cancelled) {
+          setActiveThumbnail({ key: previewKey, url: value });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setActiveThumbnail({ key: previewKey, url: null });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewTab?.id, previewTab?.url, previewKey, effectivePreviewMode]);
 
   const moveSelection = useCallback(
     (delta: number) => {
@@ -547,9 +713,31 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       : settings.panelSize === 'wide'
         ? 'min(760px, calc(100vh - 48px))'
         : 'min(640px, calc(100vh - 56px))';
-  const overlayWidth = computeOverlayWidth(isGroupedView, groupLayout, settings.panelSize);
+  const overlayWidth = computeOverlayWidth(
+    isGroupedView,
+    groupLayout,
+    settings.panelSize,
+    effectivePreviewMode === 'pane',
+  );
   const sidebarWidthPx =
     hostMode === 'popup' ? Math.min(settings.sidebarWidth, 190) : settings.sidebarWidth;
+
+  const previewGroupInfo =
+    previewTab && previewTab.groupId !== -1 ? groupsById.get(previewTab.groupId) : undefined;
+  const previewThumbnailUrl = activeThumbnail.key === previewKey ? activeThumbnail.url : null;
+
+  const popoverPosition = (() => {
+    if (effectivePreviewMode !== 'popover' || !previewTab) return null;
+    const panelEl = rootRef.current;
+    const anchorRect = hoveredPreview?.anchorRect ?? keyboardAnchorRect;
+    if (!panelEl || !anchorRect) return null;
+    return computePopoverPosition(
+      panelEl.getBoundingClientRect(),
+      anchorRect,
+      { width: window.innerWidth, height: window.innerHeight },
+      { width: 280, height: 256 },
+    );
+  })();
 
   rowRefs.current = [];
   let runningFlatIndex = 0;
@@ -640,6 +828,8 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
                   onToggleMute={() => void toggleMute(tab)}
                   onTogglePin={() => void togglePin(tab)}
                   onOpenGroupMenu={() => setGroupMenuTab(tab)}
+                  onHoverEnter={(el) => handleRowHoverEnter(tab, el)}
+                  onHoverLeave={handleRowHoverLeave}
                   rowRef={(el) => {
                     rowRefs.current[flatIndex] = el;
                   }}
@@ -654,6 +844,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
   const renderMruRows = () => (
     <div
+      onScroll={dismissHoveredPreview}
       class="et-scroll h-full min-h-0 flex-1 overflow-y-auto px-[9px] py-[7px]"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--et-row-gap)' }}
     >
@@ -683,6 +874,8 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             onToggleMute={() => void toggleMute(tab)}
             onTogglePin={() => void togglePin(tab)}
             onOpenGroupMenu={() => setGroupMenuTab(tab)}
+            onHoverEnter={(el) => handleRowHoverEnter(tab, el)}
+            onHoverLeave={handleRowHoverLeave}
             rowRef={(el) => {
               rowRefs.current[flatIndex] = el;
             }}
@@ -702,26 +895,29 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
   return (
     <div
-      ref={rootRef}
-      tabIndex={-1}
       data-theme={resolvedTheme}
       data-accent={settings.accentColor}
       data-glass={settings.glassStyle}
       data-density={settings.density}
+      class={`et-root ${hostMode === 'overlay' ? 'relative' : 'h-screen w-full'}`}
+    >
+    <div
+      ref={rootRef}
+      tabIndex={-1}
       style={
         hostMode === 'overlay'
           ? {
               width: overlayWidth,
               height: overlayHeight,
-              maxWidth: '94vw',
+              maxWidth: effectivePreviewMode === 'pane' ? '96vw' : '94vw',
               maxHeight: 'calc(100vh - 48px)',
             }
           : undefined
       }
-      class={`et-root relative flex flex-col overflow-hidden outline-none transition-[width] duration-150 ${
+      class={`relative flex flex-col overflow-hidden outline-none transition-[width] duration-150 ${
         hostMode === 'overlay'
           ? 'rounded-[15px] et-glass'
-          : 'h-screen w-full bg-[var(--et-panel-bg)]'
+          : 'h-full w-full bg-[var(--et-panel-bg)]'
       }`}
     >
       {/* Fallback notice on restricted pages */}
@@ -984,115 +1180,153 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         </div>
       )}
 
-      {/* Main list area */}
-      {!snapshot || visibleTabs.length === 0 ? (
-        <div class="flex-1 overflow-y-auto px-[12px] py-[10px]">{snapshot ? emptyBlock : null}</div>
-      ) : !isGroupedView ? (
-        renderMruRows()
-      ) : groupLayout === 'sidebar' ? (
-        /* Scheme B: Roomy left group directory + right tab cards */
-        <div class="flex min-h-0 flex-1 overflow-hidden">
-          <aside
-            style={{ width: `${sidebarWidthPx}px` }}
-            onMouseLeave={cancelSidebarHover}
-            class="et-scroll h-full min-h-0 shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
-          >
-            <button
-              type="button"
-              data-active={selectedSectionId === null ? 'true' : 'false'}
-              data-grp-accent="blue"
-              onClick={() => selectSidebarSection(null)}
-              onMouseEnter={() => scheduleSidebarHover(null)}
-              style={{
-                ['--et-grp-accent' as string]: 'var(--et-accent)',
-              }}
-              class="et-sidebar-item"
-            >
-              <span class="truncate font-semibold">{t('groupAll')}</span>
-              <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[1px] text-[10px] font-semibold tabular-nums text-[var(--et-text-muted)]">
-                {filteredTabs.length}
-              </span>
-            </button>
-
-            <div class="my-[5px] h-[1px] bg-[var(--et-divider)] mx-[6px]" />
-
-            {sections.map((section) => {
-              const active = selectedSectionId === section.id;
-              const fav = sectionFavicon(section);
-              return (
+      {/* Main list area (+ optional right preview pane) */}
+      <div class="flex min-h-0 flex-1 overflow-hidden">
+        <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          {!snapshot || visibleTabs.length === 0 ? (
+            <div class="flex-1 overflow-y-auto px-[12px] py-[10px]">
+              {snapshot ? emptyBlock : null}
+            </div>
+          ) : !isGroupedView ? (
+            renderMruRows()
+          ) : groupLayout === 'sidebar' ? (
+            /* Scheme B: Roomy left group directory + right tab cards */
+            <div class="flex min-h-0 flex-1 overflow-hidden">
+              <aside
+                style={{ width: `${sidebarWidthPx}px` }}
+                onMouseLeave={cancelSidebarHover}
+                class="et-scroll h-full min-h-0 shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
+              >
                 <button
-                  key={section.id}
                   type="button"
-                  data-active={active ? 'true' : 'false'}
-                  data-grp-accent={section.color ?? 'grey'}
-                  onClick={() => selectSidebarSection(section.id)}
-                  onMouseEnter={() => scheduleSidebarHover(section.id)}
-                  title={section.title}
+                  data-active={selectedSectionId === null ? 'true' : 'false'}
+                  data-grp-accent="blue"
+                  onClick={() => selectSidebarSection(null)}
+                  onMouseEnter={() => scheduleSidebarHover(null)}
+                  style={{
+                    ['--et-grp-accent' as string]: 'var(--et-accent)',
+                  }}
                   class="et-sidebar-item"
                 >
-                  <span class="flex min-w-0 flex-1 items-center gap-[8px]">
-                    {fav ? (
-                      <span class="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[5px] bg-[var(--et-surface-subtle)]">
-                        <img
-                          src={fav}
-                          alt=""
-                          width={14}
-                          height={14}
-                          class="h-[14px] w-[14px] rounded-[2px] object-contain"
-                        />
-                      </span>
-                    ) : (
-                      <span class="flex h-[20px] w-[20px] shrink-0 items-center justify-center">
-                        <span
-                          data-color={section.color ?? 'grey'}
-                          class="et-grp-dot h-[8px] w-[8px] rounded-full"
-                        />
-                      </span>
-                    )}
-                    {renderSectionTitle(section)}
-                  </span>
-                  <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[1px] text-[10px] font-semibold tabular-nums text-[var(--et-text-faint)]">
-                    {section.count}
+                  <span class="truncate font-semibold">{t('groupAll')}</span>
+                  <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[1px] text-[10px] font-semibold tabular-nums text-[var(--et-text-muted)]">
+                    {filteredTabs.length}
                   </span>
                 </button>
-              );
-            })}
-          </aside>
 
-          <div
-            role="listbox"
-            class="et-scroll h-full min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
-          >
-            {displayedSections.map((section) => renderSectionCard(section, 'left'))}
-          </div>
+                <div class="my-[5px] h-[1px] bg-[var(--et-divider)] mx-[6px]" />
+
+                {sections.map((section) => {
+                  const active = selectedSectionId === section.id;
+                  const fav = sectionFavicon(section);
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      data-active={active ? 'true' : 'false'}
+                      data-grp-accent={section.color ?? 'grey'}
+                      onClick={() => selectSidebarSection(section.id)}
+                      onMouseEnter={() => scheduleSidebarHover(section.id)}
+                      title={section.title}
+                      class="et-sidebar-item"
+                    >
+                      <span class="flex min-w-0 flex-1 items-center gap-[8px]">
+                        {fav ? (
+                          <span class="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[5px] bg-[var(--et-surface-subtle)]">
+                            <img
+                              src={fav}
+                              alt=""
+                              width={14}
+                              height={14}
+                              class="h-[14px] w-[14px] rounded-[2px] object-contain"
+                            />
+                          </span>
+                        ) : (
+                          <span class="flex h-[20px] w-[20px] shrink-0 items-center justify-center">
+                            <span
+                              data-color={section.color ?? 'grey'}
+                              class="et-grp-dot h-[8px] w-[8px] rounded-full"
+                            />
+                          </span>
+                        )}
+                        {renderSectionTitle(section)}
+                      </span>
+                      <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[1px] text-[10px] font-semibold tabular-nums text-[var(--et-text-faint)]">
+                        {section.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </aside>
+
+              <div
+                role="listbox"
+                onScroll={dismissHoveredPreview}
+                class="et-scroll h-full min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+              >
+                {displayedSections.map((section) => renderSectionCard(section, 'left'))}
+              </div>
+            </div>
+          ) : groupLayout === 'grid' ? (
+            /* Scheme C: Multi-column bento group card wall */
+            <div
+              role="listbox"
+              onScroll={dismissHoveredPreview}
+              class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[12px]"
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: useGridCols
+                    ? 'repeat(2, minmax(0, 1fr))'
+                    : 'minmax(0, 1fr)',
+                  gridAutoRows: 'max-content',
+                  gap: '10px',
+                  alignItems: 'start',
+                }}
+              >
+                {displayedSections.map((section) => renderSectionCard(section, 'top'))}
+              </div>
+            </div>
+          ) : (
+            /* Scheme A & D: Vertical independent color-bar group cards */
+            <div
+              role="listbox"
+              onScroll={dismissHoveredPreview}
+              class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+            >
+              {displayedSections.map((section) => renderSectionCard(section, 'left'))}
+            </div>
+          )}
         </div>
-      ) : groupLayout === 'grid' ? (
-        /* Scheme C: Multi-column bento group card wall */
-        <div
-          role="listbox"
-          class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[12px]"
-        >
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: useGridCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
-              gridAutoRows: 'max-content',
-              gap: '10px',
-              alignItems: 'start',
-            }}
-          >
-            {displayedSections.map((section) => renderSectionCard(section, 'top'))}
-          </div>
-        </div>
-      ) : (
-        /* Scheme A & D: Vertical independent color-bar group cards */
-        <div
-          role="listbox"
-          class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
-        >
-          {displayedSections.map((section) => renderSectionCard(section, 'left'))}
-        </div>
-      )}
+
+        {/* Scheme A: Fixed right preview pane */}
+        {effectivePreviewMode === 'pane' && (
+          <aside class="et-scroll flex h-full min-h-0 w-[268px] shrink-0 flex-col overflow-y-auto border-l border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[11px]">
+            {previewTab ? (
+              <TabPreviewCard
+                tab={previewTab}
+                thumbnailUrl={previewThumbnailUrl}
+                groupInfo={previewGroupInfo}
+                multiWindow={multiWindow}
+                variant="pane"
+              />
+            ) : (
+              <div class="flex h-full flex-col items-center justify-center gap-[10px] px-[14px] text-center text-[var(--et-text-faint)]">
+                <div class="flex h-[42px] w-[42px] items-center justify-center rounded-[11px] border border-[var(--et-card-border)] bg-[var(--et-card-bg)]">
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <rect x="2.5" y="4" width="15" height="12" rx="2.5" stroke="currentColor" stroke-width="1.35" />
+                    <path d="M2.5 8h15" stroke="currentColor" stroke-width="1.2" />
+                    <circle cx="5.5" cy="6" r="0.8" fill="currentColor" />
+                    <circle cx="8" cy="6" r="0.8" fill="currentColor" />
+                  </svg>
+                </div>
+                <span class="text-[11.5px] leading-[1.45]">{t('previewEmptyHint')}</span>
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
 
       {/* Footer keyboard hints */}
       <div class="shrink-0 flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[13px] py-[7px] text-[10px] text-[var(--et-text-faint)]">
@@ -1143,6 +1377,28 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
           }}
         />
       )}
+    </div>
+
+    {/* Scheme B: Floating preview popover rendered outside clipped/blurred panel */}
+    {effectivePreviewMode === 'popover' && previewTab && popoverPosition && (
+      <div
+        style={{
+          position: 'fixed',
+          left: `${popoverPosition.left}px`,
+          top: `${popoverPosition.top}px`,
+          pointerEvents: 'none',
+          zIndex: 20,
+        }}
+      >
+        <TabPreviewCard
+          tab={previewTab}
+          thumbnailUrl={previewThumbnailUrl}
+          groupInfo={previewGroupInfo}
+          multiWindow={multiWindow}
+          variant="popover"
+        />
+      </div>
+    )}
     </div>
   );
 }

@@ -491,5 +491,41 @@
   },
   "optSidebarHoverSwitchDesc": {
     "message": "在左右双栏布局下，鼠标划过左侧域名/分组即自动切换右侧内容，无需点击（内置防误触延迟）。"
+  },
+  "optPreviewMode": {
+    "message": "标签页缩略图预览"
+  },
+  "optPreviewModeDesc": {
+    "message": "预览已访问标签页的实时画面；未访问或受限页面自动展示精致站点卡片。"
+  },
+  "optPreviewOff": {
+    "message": "关闭"
+  },
+  "optPreviewPopover": {
+    "message": "悬浮预览卡"
+  },
+  "optPreviewPane": {
+    "message": "右侧预览栏"
+  },
+  "optPreviewTrigger": {
+    "message": "缩略图触发方式"
+  },
+  "optPreviewTriggerDesc": {
+    "message": "仅鼠标悬停保持纯键盘切换极致克制；也可同时跟随上下键选中实时预览。"
+  },
+  "optPreviewTriggerHover": {
+    "message": "仅鼠标悬停"
+  },
+  "optPreviewTriggerBoth": {
+    "message": "悬停与键盘"
+  },
+  "previewNotCaptured": {
+    "message": "切入浏览后自动缓存画面"
+  },
+  "previewRestrictedHint": {
+    "message": "浏览器受限页面不支持截屏"
+  },
+  "previewEmptyHint": {
+    "message": "悬停任意标签页查看画面与完整链接"
   }
 }

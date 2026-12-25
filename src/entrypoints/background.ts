@@ -5,11 +5,22 @@ import {
   mergeSettings,
   MRU_SESSION_KEY,
   SETTINGS_STORAGE_KEY,
+  THUMBNAILS_SESSION_KEY,
 } from '../core/defaults';
 import { pickStableGroupColor } from '../core/domain';
 import { planDomainAutoGroup } from '../core/grouping';
 import { reconcileMru, recordTabActivation, removeTabFromMru, sortTabsByMru } from '../core/mru';
 import { isRestrictedUrl } from '../core/restricted';
+import {
+  arrayBufferToBase64,
+  getValidThumbnail,
+  pruneThumbnails,
+  removeThumbnail,
+  THUMBNAIL_HEIGHT,
+  THUMBNAIL_WIDTH,
+  type ThumbnailCacheMap,
+  upsertThumbnail,
+} from '../core/thumbnail';
 import type {
   ContentMessage,
   DomainAutoGroupResult,
@@ -25,7 +36,170 @@ import type {
 
 let mruCache: number[] | null = null;
 let mruLoadPromise: Promise<number[]> | null = null;
+let thumbnailCache: ThumbnailCacheMap | null = null;
+let thumbnailLoadPromise: Promise<ThumbnailCacheMap> | null = null;
+let lastCaptureTimestamp = 0;
+let captureDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let fallbackWindowId: number | null = null;
+
+const MIN_CAPTURE_INTERVAL_MS = 650;
+
+async function ensureThumbnailsLoaded(): Promise<ThumbnailCacheMap> {
+  if (thumbnailCache !== null) return thumbnailCache;
+  if (thumbnailLoadPromise) return thumbnailLoadPromise;
+
+  thumbnailLoadPromise = (async () => {
+    try {
+      const [stored, tabs] = await Promise.all([
+        chrome.storage.session.get(THUMBNAILS_SESSION_KEY),
+        chrome.tabs.query({}),
+      ]);
+      const raw = stored?.[THUMBNAILS_SESSION_KEY];
+      const map: ThumbnailCacheMap =
+        raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as ThumbnailCacheMap) : {};
+      const validIds = new Set(
+        tabs.map((t) => t.id).filter((id): id is number => typeof id === 'number'),
+      );
+      const pruned = pruneThumbnails(map, validIds);
+      thumbnailCache = pruned;
+      if (Object.keys(pruned).length !== Object.keys(map).length) {
+        await chrome.storage.session.set({ [THUMBNAILS_SESSION_KEY]: pruned });
+      }
+      return pruned;
+    } catch {
+      thumbnailCache = {};
+      return thumbnailCache;
+    } finally {
+      thumbnailLoadPromise = null;
+    }
+  })();
+
+  return thumbnailLoadPromise;
+}
+
+async function persistThumbnails(next: ThumbnailCacheMap): Promise<void> {
+  thumbnailCache = next;
+  try {
+    await chrome.storage.session.set({ [THUMBNAILS_SESSION_KEY]: next });
+  } catch {
+    // Ignore storage quota or shutdown errors
+  }
+}
+
+async function downscaleDataUrl(rawDataUrl: string): Promise<string | null> {
+  if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
+    return null;
+  }
+  let bitmap: ImageBitmap | null = null;
+  try {
+    const res = await fetch(rawDataUrl);
+    const blob = await res.blob();
+    bitmap = await createImageBitmap(blob);
+
+    const canvas = new OffscreenCanvas(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // Cover-scale with top alignment so website header and nav stay crisp
+    const scale = Math.max(THUMBNAIL_WIDTH / bitmap.width, THUMBNAIL_HEIGHT / bitmap.height);
+    const drawW = bitmap.width * scale;
+    const drawH = bitmap.height * scale;
+    const dx = (THUMBNAIL_WIDTH - drawW) / 2;
+    ctx.drawImage(bitmap, dx, 0, drawW, drawH);
+
+    const outBlob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.65 });
+    const buffer = await outBlob.arrayBuffer();
+    return `data:image/jpeg;base64,${arrayBufferToBase64(buffer)}`;
+  } catch {
+    return null;
+  } finally {
+    bitmap?.close();
+  }
+}
+
+async function captureAndStoreTabThumbnail(
+  tab: chrome.tabs.Tab,
+  options: { forceImmediate?: boolean; raceTimeoutMs?: number } = {},
+): Promise<void> {
+  const { forceImmediate = false, raceTimeoutMs } = options;
+  if (typeof tab.id !== 'number' || typeof tab.windowId !== 'number') return;
+  if (!tab.active || tab.incognito) return;
+
+  const url = tab.url || tab.pendingUrl;
+  if (!url || isRestrictedUrl(url)) return;
+
+  const settings = await readSettings();
+  if (settings.previewMode === 'off') return;
+
+  const now = Date.now();
+  if (!forceImmediate && now - lastCaptureTimestamp < MIN_CAPTURE_INTERVAL_MS) return;
+  lastCaptureTimestamp = now;
+
+  let rawDataUrl: string | undefined;
+  try {
+    const capturePromise = chrome.tabs.captureVisibleTab(tab.windowId, {
+      format: 'jpeg',
+      quality: 70,
+    });
+    if (raceTimeoutMs !== undefined) {
+      rawDataUrl = await Promise.race([
+        capturePromise,
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), raceTimeoutMs)),
+      ]);
+      // Still process late result in the background if timeout fired first
+      if (!rawDataUrl) {
+        const tabId = tab.id;
+        void capturePromise
+          .then(async (lateUrl) => {
+            if (!lateUrl) return;
+            const scaled = await downscaleDataUrl(lateUrl);
+            if (!scaled) return;
+            const current = await ensureThumbnailsLoaded();
+            await persistThumbnails(
+              upsertThumbnail(current, tabId, { dataUrl: scaled, url, capturedAt: Date.now() }),
+            );
+          })
+          .catch(() => {});
+        return;
+      }
+    } else {
+      rawDataUrl = await capturePromise;
+    }
+  } catch {
+    return;
+  }
+
+  if (!rawDataUrl) return;
+  const tabId = tab.id;
+  // Downscale & persist asynchronously so overlay opening stays snappy
+  void (async () => {
+    const scaled = await downscaleDataUrl(rawDataUrl);
+    if (!scaled) return;
+    const current = await ensureThumbnailsLoaded();
+    await persistThumbnails(
+      upsertThumbnail(current, tabId, { dataUrl: scaled, url, capturedAt: Date.now() }),
+    );
+  })();
+}
+
+function scheduleActiveTabCapture(tabId: number, delayMs: number): void {
+  if (captureDebounceTimer !== null) {
+    clearTimeout(captureDebounceTimer);
+  }
+  captureDebounceTimer = setTimeout(() => {
+    captureDebounceTimer = null;
+    void (async () => {
+      try {
+        const tab = await chrome.tabs.get(tabId);
+        if (tab.active && tab.status === 'complete') {
+          await captureAndStoreTabThumbnail(tab);
+        }
+      } catch {
+        // Tab may already be closed
+      }
+    })();
+  }, delayMs);
+}
 
 async function ensureMruLoaded(): Promise<number[]> {
   if (mruCache !== null) return mruCache;
@@ -312,6 +486,14 @@ async function handleToggleCommand(): Promise<void> {
     return;
   }
 
+  // Best-effort quick capture of an uncached active tab BEFORE painting the overlay
+  if (settings.previewMode !== 'off' && !ownOptions && !activeTab.incognito && url) {
+    const cache = await ensureThumbnailsLoaded();
+    if (!getValidThumbnail(cache, activeTab.id, url)) {
+      await captureAndStoreTabThumbnail(activeTab, { forceImmediate: true, raceTimeoutMs: 120 });
+    }
+  }
+
   const shortcut = await getActiveShortcut();
   const payload: ContentMessage = {
     type: 'OPEN_OR_STEP_OVERLAY',
@@ -390,6 +572,11 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
   switch (message.type) {
     case 'GET_SNAPSHOT':
       return buildSnapshot(message.overrideWindowId);
+
+    case 'GET_TAB_THUMBNAIL': {
+      const cache = await ensureThumbnailsLoaded();
+      return getValidThumbnail(cache, message.tabId, message.url);
+    }
 
     case 'ACTIVATE_TAB': {
       await chrome.windows.update(message.windowId, { focused: true });
@@ -520,18 +707,31 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
 
 export default defineBackground(() => {
   void ensureMruLoaded();
+  void ensureThumbnailsLoaded();
 
   chrome.tabs.onActivated.addListener(({ tabId }) => {
     void (async () => {
       const current = await ensureMruLoaded();
       await persistMru(recordTabActivation(current, tabId));
     })();
+    scheduleActiveTabCapture(tabId, 700);
+  });
+
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.status === 'complete' && tab.active) {
+      scheduleActiveTabCapture(tabId, 450);
+    }
   });
 
   chrome.tabs.onRemoved.addListener((tabId) => {
     void (async () => {
       const current = await ensureMruLoaded();
       await persistMru(removeTabFromMru(current, tabId));
+      const thumbs = await ensureThumbnailsLoaded();
+      const nextThumbs = removeThumbnail(thumbs, tabId);
+      if (nextThumbs !== thumbs) {
+        await persistThumbnails(nextThumbs);
+      }
     })();
   });
 
@@ -549,6 +749,7 @@ export default defineBackground(() => {
         if (activeTab && typeof activeTab.id === 'number') {
           const current = await ensureMruLoaded();
           await persistMru(recordTabActivation(current, activeTab.id));
+          scheduleActiveTabCapture(activeTab.id, 600);
         }
       } catch {
         // Ignore transient window lookup errors

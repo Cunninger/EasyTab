@@ -9,6 +9,8 @@ export type GroupLayoutMode = 'cards' | 'sidebar' | 'grid' | 'pills';
 export type PanelSizeMode = 'compact' | 'standard' | 'wide';
 export type AccentColorMode = 'blue' | 'indigo' | 'violet' | 'emerald' | 'amber' | 'rose';
 export type GlassStyleMode = 'frosted' | 'crystal' | 'solid';
+export type PreviewMode = 'off' | 'popover' | 'pane';
+export type PreviewTriggerMode = 'hover' | 'hover-and-keyboard';
 export type HostMode = 'overlay' | 'popup' | 'window';
 
 export type ChromeGroupColor =
@@ -46,6 +48,14 @@ export interface EasyTabSettings {
   showWindowBadge: boolean;
   showGroupBadge: boolean;
   showQuickNumbers: boolean;
+  previewMode: PreviewMode;
+  previewTrigger: PreviewTriggerMode;
+}
+
+export interface TabThumbnailEntry {
+  dataUrl: string;
+  url: string;
+  capturedAt: number;
 }
 
 export interface TabItem {
@@ -121,6 +131,7 @@ export interface DomainAutoGroupResult {
 
 export type RuntimeMessage =
   | { type: 'GET_SNAPSHOT'; overrideWindowId?: number }
+  | { type: 'GET_TAB_THUMBNAIL'; tabId: number; url: string }
   | { type: 'ACTIVATE_TAB'; tabId: number; windowId: number }
   | { type: 'CLOSE_TABS'; tabIds: number[] }
   | { type: 'TOGGLE_MUTE'; tabId: number; muted: boolean }

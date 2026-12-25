@@ -491,5 +491,41 @@
   },
   "optSidebarHoverSwitchDesc": {
     "message": "In Sidebar layout, hovering a domain or group automatically shows its tabs on the right (with anti-flicker delay)."
+  },
+  "optPreviewMode": {
+    "message": "Tab thumbnail preview"
+  },
+  "optPreviewModeDesc": {
+    "message": "Preview live cached screenshots of visited tabs, with a rich site card fallback for cold or restricted tabs."
+  },
+  "optPreviewOff": {
+    "message": "Off"
+  },
+  "optPreviewPopover": {
+    "message": "Floating card"
+  },
+  "optPreviewPane": {
+    "message": "Right pane"
+  },
+  "optPreviewTrigger": {
+    "message": "Preview trigger"
+  },
+  "optPreviewTriggerDesc": {
+    "message": "Keep keyboard switching distraction-free with hover-only, or also follow keyboard selection."
+  },
+  "optPreviewTriggerHover": {
+    "message": "Hover only"
+  },
+  "optPreviewTriggerBoth": {
+    "message": "Hover & keyboard"
+  },
+  "previewNotCaptured": {
+    "message": "Captured automatically on visit"
+  },
+  "previewRestrictedHint": {
+    "message": "Browser page cannot be captured"
+  },
+  "previewEmptyHint": {
+    "message": "Hover any tab to preview page & full URL"
   }
 }

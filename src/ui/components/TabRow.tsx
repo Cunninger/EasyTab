@@ -21,6 +21,8 @@ interface TabRowProps {
   onToggleMute: () => void;
   onTogglePin: () => void;
   onOpenGroupMenu: () => void;
+  onHoverEnter?: (el: HTMLDivElement) => void;
+  onHoverLeave?: () => void;
   rowRef?: (el: HTMLDivElement | null) => void;
 }
 
@@ -59,6 +61,8 @@ export function TabRow({
   onToggleMute,
   onTogglePin,
   onOpenGroupMenu,
+  onHoverEnter,
+  onHoverLeave,
   rowRef,
 }: TabRowProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -85,6 +89,8 @@ export function TabRow({
       onMouseMove={() => {
         if (!selected) onSelect();
       }}
+      onMouseEnter={(e) => onHoverEnter?.(e.currentTarget)}
+      onMouseLeave={() => onHoverLeave?.()}
       onClick={onActivate}
       style={{
         height: 'var(--et-row-height)',

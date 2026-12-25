@@ -45,6 +45,9 @@ With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny
 - **Dual trigger modes & universal fallback**
   - Choose between **Toggle & Filter** or **Hold & Release (AltTab feel)**.
   - **On-demand script injection** works immediately on already-open tabs without reloading; automatically falls back to a toolbar popup or compact standalone window on `chrome://` and Web Store pages.
+- **Tab thumbnail preview (configurable layout & trigger)**
+  - Defaults to a **Floating preview card** positioned outside the panel (auto-flips left when cramped) and **Hover-only trigger** so keyboard switching stays distraction-free. Switch to a **Fixed right preview pane**, turn it **Off**, or enable **Hover & keyboard** trigger in Settings.
+  - Lazily captures active visited tabs (`480×300` JPEG, LRU cache of up to 50 entries in `chrome.storage.session`, automatically skipping incognito and restricted pages). Cold, unvisited, or restricted tabs render an intentional **Rich Site Card** fallback instead of a blank gray box.
 - **Full-tab Settings Workbench with Live Preview**
   macOS-inspired settings UI featuring a minimal sidebar, segmented controls, numeric steppers, beveled shortcut keycaps, and a **live interactive preview** with **6 accent colors**, **3 surface materials (Frosted / Crystal / Solid)**, **adjustable panel size & sidebar width**, **subdomain prefix highlighting**, and optional **URL path hints** to tell duplicate-titled tabs apart.
 - **Minimal permissions · 100% local · Bilingual**
@@ -115,7 +118,7 @@ Then load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
 ```bash
 npm install        # Install dependencies
 npm run dev        # Start dev server with HMR
-npm test           # Run Vitest unit tests (43 tests)
+npm test           # Run Vitest unit tests
 npm run typecheck  # Run strict TypeScript check
 npm run build      # Build production MV3 bundle (.output/chrome-mv3/)
 npm run zip        # Package release ZIP (.output/)

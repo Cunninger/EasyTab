@@ -45,6 +45,19 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ enableNativeGroupActions: true }).enableNativeGroupActions).toBe(true);
     expect(DEFAULT_SETTINGS.sidebarHoverSwitch).toBe(true);
     expect(mergeSettings({ sidebarHoverSwitch: false }).sidebarHoverSwitch).toBe(false);
+    expect(DEFAULT_SETTINGS.previewMode).toBe('popover');
+    expect(DEFAULT_SETTINGS.previewTrigger).toBe('hover');
+    expect(mergeSettings({ previewMode: 'pane' }).previewMode).toBe('pane');
+    expect(mergeSettings({ previewMode: 'off' }).previewMode).toBe('off');
+    expect(mergeSettings({ previewMode: 'invalid' as unknown as 'popover' }).previewMode).toBe(
+      'popover',
+    );
+    expect(mergeSettings({ previewTrigger: 'hover-and-keyboard' }).previewTrigger).toBe(
+      'hover-and-keyboard',
+    );
+    expect(
+      mergeSettings({ previewTrigger: 'keyboard-only' as unknown as 'hover' }).previewTrigger,
+    ).toBe('hover');
     expect(merged.domainGranularity).toBe('hostname');
     expect(merged.minTabsToGroup).toBe(4);
     expect(merged.skipGrouped).toBe(false);
@@ -71,6 +84,8 @@ describe('defaults / mergeSettings', () => {
       accentColor: 'emerald',
       glassStyle: 'crystal',
       showUrlSubtitle: true,
+      previewMode: 'pane',
+      previewTrigger: 'hover-and-keyboard',
     });
     const json = serializeSettings(custom);
     expect(parseImportedSettings(json)).toEqual(custom);
