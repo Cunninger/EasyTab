@@ -9,7 +9,7 @@
     "message": "唤起或步进 EasyTab 切换面板"
   },
   "searchPlaceholder": {
-    "message": "按标题、URL 或标签组筛选..."
+    "message": "按标题、拼音/首字母、URL 或多关键词筛选..."
   },
   "searchAriaLabel": {
     "message": "搜索标签页"
@@ -637,5 +637,22 @@
         "content": "$1"
       }
     }
+  },
+  "actionUndoClose": {
+    "message": "撤回 ⌘Z"
+  },
+  "toastRestoredTabs": {
+    "message": "已恢复 $1 个标签页",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "recentlyClosedTitle": {
+    "message": "最近关闭（点击立即恢复）"
+  },
+  "actionRestoreTab": {
+    "message": "恢复"
   }
 }

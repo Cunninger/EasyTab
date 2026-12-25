@@ -443,7 +443,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.10.0'}
+                  : '0.11.0'}
               </div>
             </div>
           </div>

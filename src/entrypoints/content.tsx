@@ -37,7 +37,8 @@ function findScrollContainer(
 }
 
 export default defineContentScript({
-  matches: ['<all_urls>'],
+  registration: 'runtime',
+  matches: ['http://*/*', 'https://*/*'],
   cssInjectionMode: 'ui',
   async main(ctx) {
     const marker = '__easytab_overlay_initialized__';

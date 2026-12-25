@@ -6,7 +6,7 @@ export default defineConfig({
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     default_locale: 'en',
-    permissions: ['tabs', 'tabGroups', 'storage', 'scripting'],
+    permissions: ['tabs', 'tabGroups', 'storage', 'scripting', 'sessions'],
     host_permissions: ['http://*/*', 'https://*/*'],
     action: {
       default_title: '__MSG_extName__',

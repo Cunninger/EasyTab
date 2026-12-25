@@ -42,9 +42,12 @@ With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny
   - **Groups**: Mirrors Chrome native `tabGroups` (title, color, collapsed state) in real time.
   - **Windows**: Quickly locate and focus tabs across multiple windows.
   - **Domains**: Supports root domain (`eTLD+1`), **second-level subdomain** (strips `www.`, splits `docs.github.com` and `api.github.com` into separate groups, quick **`Root | Sub`** toggle in the toolbar), and full hostname granularities. **Non-destructive by default** — tabs stay untouched in Chrome's tab bar unless you opt in to **Modify Chrome native Tab Groups** in Settings (also includes a one-click **Ungroup all** button).
-- **Dual trigger modes & universal fallback**
+- **Multi-keyword + Chinese Pinyin search & instant Undo Close**
+  - Supports **space-separated multi-keyword AND queries** across title, domain, URL, and group (e.g. `github easytab`), **offline Chinese full-pinyin & initials matching** (`ywgl` / `yunwei` highlights exact Hanzi matches), and live match highlighting.
+  - Accidentally closed a tab or whole group? Press **`⌘Z` / `Ctrl+Z`** or click **Undo** in the toast to restore immediately, or search **Recently Closed** tabs right inside the switcher.
+- **Dual trigger modes & zero-resident runtime injection**
+  - Uses **`registration: 'runtime'` on-demand script injection** — **0 KB** injected into background tabs on page load, mounting only when you invoke `⌥Q` (automatically falls back to a popup on `chrome://` and Web Store pages), while syncing tab updates live while open.
   - Choose between **Toggle & Filter** or **Hold & Release (AltTab feel)**.
-  - **On-demand script injection** works immediately on already-open tabs without reloading; automatically falls back to a toolbar popup or compact standalone window on `chrome://` and Web Store pages.
 - **Live Peek preview (frameless translucent follow-tab overlay)**
   - Enabled by default: pressing `⌥Q` on normal webpages opens a **frameless, truly translucent follow-tab overlay** that pre-mounts onto the hovered tab right before switching—your panel stays anchored while the real webpage swaps behind it (automatically falls back to the docked popup window on `chrome://` pages).
   - Features **3 transparency presets (Clear / Sheer / Ultra)** and **3-Stage Progressive Clear on Dwell** (enabled by default): holds crisp for `300ms`, continuously melts blur down to `0px` over `1800ms` so the webpage behind gets progressively sharper the longer you look (configurable dwell delay, duration, and Gentle / Deep HD / Invisible depth), and snaps back in `120ms` on movement.
@@ -107,6 +110,7 @@ Then load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
 | `⌥G` | `Alt+G` | Open native Tab Group menu |
 | `⌥D` / `⌥⇧G` | `Alt+D` / `Alt+Shift+G` | Auto-group tabs by domain |
 | `⌥W` (or `Delete`) | `Alt+W` (or `Delete`) | Close selected tab |
+| `⌘Z` | `Ctrl+Z` | Undo recently closed tab(s) / group |
 | `⌥M` | `Alt+M` | Mute / unmute tab |
 | `⌥P` | `Alt+P` | Pin / unpin tab |
 

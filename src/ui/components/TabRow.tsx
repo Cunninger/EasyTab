@@ -2,12 +2,14 @@ import { useState } from 'preact/hooks';
 import { formatCompactUrlPath } from '../../core/domain';
 import { t } from '../../core/i18n';
 import type { EasyTabSettings, TabGroupInfo, TabItem } from '../../core/types';
+import { HighlightText } from './HighlightText';
 
 interface TabRowProps {
   tab: TabItem;
   groupInfo?: TabGroupInfo;
   selected: boolean;
   quickNumber?: number;
+  highlightQuery?: string;
   showWindowBadge: boolean;
   showGroupBadge: boolean;
   showQuickNumbers: boolean;
@@ -48,6 +50,7 @@ export function TabRow({
   groupInfo,
   selected,
   quickNumber,
+  highlightQuery,
   showWindowBadge,
   showGroupBadge,
   showQuickNumbers,
@@ -134,7 +137,7 @@ export function TabRow({
             class={`truncate font-medium ${tab.discarded ? 'opacity-65' : ''}`}
             title={tab.title}
           >
-            {tab.title}
+            <HighlightText text={tab.title} query={highlightQuery} />
           </span>
           {settings.showUrlSubtitle && (() => {
             const pathHint = formatCompactUrlPath(tab.url);
@@ -143,7 +146,7 @@ export function TabRow({
                 class="shrink-0 max-w-[190px] truncate text-[11px] font-normal text-[var(--et-text-faint)]"
                 title={tab.url}
               >
-                {pathHint}
+                <HighlightText text={pathHint} query={highlightQuery} allowFuzzy={false} />
               </span>
             ) : null;
           })()}

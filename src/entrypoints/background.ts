@@ -23,6 +23,7 @@ import type {
   DomainGranularity,
   EasyTabSettings,
   OverlayPeekTransferResult,
+  RecentlyClosedItem,
   RuntimeMessage,
   RuntimeResponse,
   SwitcherSnapshot,
@@ -56,7 +57,88 @@ let mruLoadPromise: Promise<number[]> | null = null;
 let fallbackWindowId: number | null = null;
 let peekSession: PeekSession | null = null;
 let overlayPeekSession: OverlayPeekSession | null = null;
+let activeOverlayTabId: number | null = null;
 let peekBoundsTimer: ReturnType<typeof setTimeout> | null = null;
+let snapshotBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
+
+function sanitizeFavIconUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  if (raw.startsWith('data:') && raw.length > 8192) {
+    return undefined;
+  }
+  return raw;
+}
+
+async function queryRecentlyClosed(limit = 15): Promise<RecentlyClosedItem[]> {
+  if (typeof chrome.sessions?.getRecentlyClosed !== 'function') {
+    return [];
+  }
+  try {
+    const sessions = await chrome.sessions.getRecentlyClosed({ maxResults: 25 });
+    const items: RecentlyClosedItem[] = [];
+    const seenUrls = new Set<string>();
+
+    const pushTab = (tab: chrome.tabs.Tab | undefined, sessionId: string | undefined, lastModified?: number) => {
+      if (!tab || !sessionId || items.length >= limit) return;
+      const url = tab.url || tab.pendingUrl || '';
+      if (
+        !url ||
+        url.startsWith('chrome://newtab') ||
+        url.startsWith('edge://newtab') ||
+        url === 'about:blank'
+      ) {
+        return;
+      }
+      if (seenUrls.has(url)) return;
+      seenUrls.add(url);
+      items.push({
+        sessionId,
+        title: tab.title || url,
+        url,
+        favIconUrl: sanitizeFavIconUrl(tab.favIconUrl),
+        closedAt: lastModified,
+      });
+    };
+
+    for (const entry of sessions) {
+      if (items.length >= limit) break;
+      if (entry.tab) {
+        pushTab(entry.tab, entry.tab.sessionId, entry.lastModified);
+      } else if (entry.window?.tabs) {
+        for (const t of entry.window.tabs) {
+          pushTab(t, t.sessionId ?? entry.window.sessionId, entry.lastModified);
+          if (items.length >= limit) break;
+        }
+      }
+    }
+
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+function scheduleSnapshotBroadcast(): void {
+  if (overlayPeekSession?.switching || (peekSession && !peekSession.confirmed)) {
+    // Still allow broadcasts if a tab closed or title updated, except skip rapid tab-switch noise
+  }
+  if (snapshotBroadcastTimer !== null) {
+    clearTimeout(snapshotBroadcastTimer);
+  }
+  snapshotBroadcastTimer = setTimeout(() => {
+    snapshotBroadcastTimer = null;
+    if (overlayPeekSession?.switching) return;
+    const msg: WindowMessage = { type: 'SNAPSHOT_UPDATED' };
+    void chrome.runtime.sendMessage(msg).catch(() => {});
+    const targetTabId = overlayPeekSession?.currentTabId ?? activeOverlayTabId;
+    if (typeof targetTabId === 'number') {
+      chrome.tabs.sendMessage(targetTabId, { type: 'SNAPSHOT_UPDATED' } satisfies ContentMessage, () => {
+        // Consume lastError silently if overlay already unmounted
+        void chrome.runtime.lastError;
+      });
+    }
+  }, 140);
+}
 
 async function readSavedPeekBounds(): Promise<SavedPeekBounds | null> {
   try {
@@ -246,14 +328,16 @@ async function getActiveShortcut(): Promise<string> {
 }
 
 async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapshot> {
-  const [settings, shortcut, rawWindows, rawGroups, rawTabs, mruOrder] = await Promise.all([
-    readSettings(),
-    getActiveShortcut(),
-    chrome.windows.getAll({ windowTypes: ['normal'] }),
-    chrome.tabGroups.query({}),
-    chrome.tabs.query({ windowType: 'normal' }),
-    ensureMruLoaded(),
-  ]);
+  const [settings, shortcut, rawWindows, rawGroups, rawTabs, mruOrder, recentlyClosed] =
+    await Promise.all([
+      readSettings(),
+      getActiveShortcut(),
+      chrome.windows.getAll({ windowTypes: ['normal'] }),
+      chrome.tabGroups.query({}),
+      chrome.tabs.query({ windowType: 'normal' }),
+      ensureMruLoaded(),
+      queryRecentlyClosed(15),
+    ]);
 
   const sortedWindows = rawWindows
     .filter((w): w is chrome.windows.Window & { id: number } => typeof w.id === 'number')
@@ -320,7 +404,7 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
     index: t.index,
     title: t.title || t.url || 'New Tab',
     url: t.url || t.pendingUrl || '',
-    favIconUrl: t.favIconUrl,
+    favIconUrl: sanitizeFavIconUrl(t.favIconUrl),
     groupId: typeof t.groupId === 'number' ? t.groupId : -1,
     pinned: Boolean(t.pinned),
     audible: Boolean(t.audible),
@@ -359,6 +443,7 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
     tabs: orderedTabs,
     groups,
     windows,
+    recentlyClosed,
     activeTabId,
     currentWindowId,
     shortcut,
@@ -475,10 +560,16 @@ async function mountOverlayOnTab(
       delivered = false;
     }
   }
+  if (delivered) {
+    activeOverlayTabId = tabId;
+  }
   return delivered;
 }
 
 async function closeOverlayOnTab(tabId: number): Promise<void> {
+  if (activeOverlayTabId === tabId) {
+    activeOverlayTabId = null;
+  }
   try {
     await sendOverlayMessageWithTimeout(tabId, { type: 'CLOSE_OVERLAY' }, 120);
   } catch {
@@ -775,6 +866,66 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
       return buildSnapshot();
     }
 
+    case 'UNDO_CLOSE_TABS': {
+      const targetCount = Math.max(1, Math.min(25, message.count || 1));
+      let restoredCount = 0;
+      if (typeof chrome.sessions?.getRecentlyClosed === 'function') {
+        const recent = await chrome.sessions.getRecentlyClosed({
+          maxResults: Math.max(targetCount + 5, 10),
+        });
+        for (const entry of recent) {
+          if (restoredCount >= targetCount) break;
+          if (entry.tab?.sessionId) {
+            try {
+              await chrome.sessions.restore(entry.tab.sessionId);
+              restoredCount += 1;
+            } catch {
+              // Session may no longer be restorable
+            }
+          } else if (entry.window?.sessionId) {
+            try {
+              await chrome.sessions.restore(entry.window.sessionId);
+              restoredCount += entry.window.tabs?.length ?? 1;
+            } catch {
+              // Ignore invalid session
+            }
+          }
+        }
+      }
+      return { restoredCount, snapshot: await buildSnapshot() };
+    }
+
+    case 'RESTORE_CLOSED_SESSION': {
+      if (overlayPeekSession) {
+        const overlaySession = overlayPeekSession;
+        overlayPeekSession = null;
+        await closeOverlayOnTab(overlaySession.currentTabId);
+      }
+      const session = peekSession;
+      if (session) {
+        session.confirmed = true;
+        peekSession = null;
+        await snapshotPeekWindowBounds(session.windowId);
+        if (fallbackWindowId === session.windowId) {
+          fallbackWindowId = null;
+        }
+        try {
+          await chrome.windows.remove(session.windowId);
+        } catch {
+          // Already closed
+        }
+      }
+      const restored = await chrome.sessions.restore(message.sessionId);
+      const restoredTab = restored?.tab ?? restored?.window?.tabs?.[0];
+      if (restoredTab && typeof restoredTab.id === 'number' && typeof restoredTab.windowId === 'number') {
+        await chrome.windows.update(restoredTab.windowId, { focused: true });
+        await chrome.tabs.update(restoredTab.id, { active: true });
+        const current = await ensureMruLoaded();
+        await persistMru(recordTabActivation(current, restoredTab.id));
+      }
+      return true;
+    }
+
     case 'TOGGLE_MUTE': {
       await chrome.tabs.update(message.tabId, { muted: message.muted });
       return buildSnapshot();
@@ -905,10 +1056,42 @@ export default defineBackground(() => {
   });
 
   chrome.tabs.onRemoved.addListener((tabId) => {
+    if (activeOverlayTabId === tabId) {
+      activeOverlayTabId = null;
+    }
     void (async () => {
       const current = await ensureMruLoaded();
       await persistMru(removeTabFromMru(current, tabId));
     })();
+    scheduleSnapshotBroadcast();
+  });
+
+  chrome.tabs.onCreated.addListener(() => {
+    scheduleSnapshotBroadcast();
+  });
+
+  chrome.tabs.onUpdated.addListener((_tabId, changeInfo) => {
+    if (
+      changeInfo.title !== undefined ||
+      changeInfo.status === 'complete' ||
+      changeInfo.pinned !== undefined ||
+      changeInfo.audible !== undefined ||
+      changeInfo.mutedInfo !== undefined ||
+      changeInfo.favIconUrl !== undefined ||
+      changeInfo.discarded !== undefined
+    ) {
+      scheduleSnapshotBroadcast();
+    }
+  });
+
+  chrome.tabGroups.onCreated?.addListener(() => {
+    scheduleSnapshotBroadcast();
+  });
+  chrome.tabGroups.onUpdated?.addListener(() => {
+    scheduleSnapshotBroadcast();
+  });
+  chrome.tabGroups.onRemoved?.addListener(() => {
+    scheduleSnapshotBroadcast();
   });
 
   chrome.windows.onBoundsChanged?.addListener((win) => {

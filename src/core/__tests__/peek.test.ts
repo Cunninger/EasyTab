@@ -167,15 +167,14 @@ describe('peek helpers', () => {
   });
 
   it('builds progressive ghost depth profiles and CSS variables accurately', () => {
-    expect(getGhostDepthProfile('gentle').blurPx).toBe(3);
-    expect(getGhostDepthProfile('deep').blurPx).toBe(0);
+    expect(getGhostDepthProfile('gentle').backdropOpacity).toBe(0.34);
+    expect(getGhostDepthProfile('deep').backdropOpacity).toBe(0.06);
     expect(getGhostDepthProfile('invisible').activeRowOpacity).toBeLessThan(0.3);
 
     const vars = buildGhostStyleVars(1800, 'deep');
     expect(vars).toEqual({
       '--et-ghost-duration': '1800ms',
-      '--et-ghost-blur': '0px',
-      '--et-ghost-sat': '100%',
+      '--et-ghost-backdrop-opacity': '0.06',
       '--et-ghost-chrome-opacity': '0.12',
       '--et-ghost-row-opacity': '0.1',
       '--et-ghost-active-opacity': '0.94',

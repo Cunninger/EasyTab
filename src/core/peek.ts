@@ -201,8 +201,7 @@ export function hasPointerMovedBeyondThreshold(
 }
 
 export interface GhostDepthProfile {
-  blurPx: number;
-  saturatePct: number;
+  backdropOpacity: number;
   chromeOpacity: number;
   inactiveRowOpacity: number;
   activeRowOpacity: number;
@@ -212,16 +211,14 @@ export function getGhostDepthProfile(depth: PeekGhostDepthMode): GhostDepthProfi
   switch (depth) {
     case 'gentle':
       return {
-        blurPx: 3,
-        saturatePct: 115,
+        backdropOpacity: 0.34,
         chromeOpacity: 0.42,
         inactiveRowOpacity: 0.38,
         activeRowOpacity: 1,
       };
     case 'invisible':
       return {
-        blurPx: 0,
-        saturatePct: 100,
+        backdropOpacity: 0.01,
         chromeOpacity: 0.02,
         inactiveRowOpacity: 0.02,
         activeRowOpacity: 0.22,
@@ -229,8 +226,7 @@ export function getGhostDepthProfile(depth: PeekGhostDepthMode): GhostDepthProfi
     case 'deep':
     default:
       return {
-        blurPx: 0,
-        saturatePct: 100,
+        backdropOpacity: 0.06,
         chromeOpacity: 0.12,
         inactiveRowOpacity: 0.1,
         activeRowOpacity: 0.94,
@@ -245,8 +241,7 @@ export function buildGhostStyleVars(
   const profile = getGhostDepthProfile(depth);
   return {
     '--et-ghost-duration': `${Math.max(400, Math.round(durationMs))}ms`,
-    '--et-ghost-blur': `${profile.blurPx}px`,
-    '--et-ghost-sat': `${profile.saturatePct}%`,
+    '--et-ghost-backdrop-opacity': String(profile.backdropOpacity),
     '--et-ghost-chrome-opacity': String(profile.chromeOpacity),
     '--et-ghost-row-opacity': String(profile.inactiveRowOpacity),
     '--et-ghost-active-opacity': String(profile.activeRowOpacity),

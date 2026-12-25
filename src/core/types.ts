@@ -114,10 +114,19 @@ export interface WindowInfo {
   focused: boolean;
 }
 
+export interface RecentlyClosedItem {
+  sessionId: string;
+  title: string;
+  url: string;
+  favIconUrl?: string;
+  closedAt?: number;
+}
+
 export interface SwitcherSnapshot {
   tabs: TabItem[];
   groups: TabGroupInfo[];
   windows: WindowInfo[];
+  recentlyClosed?: RecentlyClosedItem[];
   activeTabId: number | null;
   currentWindowId: number | null;
   shortcut: string;
@@ -163,6 +172,8 @@ export type RuntimeMessage =
   | { type: 'CONFIRM_OVERLAY_PEEK' }
   | { type: 'ACTIVATE_TAB'; tabId: number; windowId: number }
   | { type: 'CLOSE_TABS'; tabIds: number[] }
+  | { type: 'UNDO_CLOSE_TABS'; count: number }
+  | { type: 'RESTORE_CLOSED_SESSION'; sessionId: string }
   | { type: 'TOGGLE_MUTE'; tabId: number; muted: boolean }
   | { type: 'TOGGLE_PIN'; tabId: number; pinned: boolean }
   | {
@@ -199,11 +210,16 @@ export type ContentMessage =
       restoreState?: OverlayPeekState;
       initialSnapshot?: SwitcherSnapshot;
     }
-  | { type: 'CLOSE_OVERLAY' };
+  | { type: 'CLOSE_OVERLAY' }
+  | { type: 'SNAPSHOT_UPDATED' };
 
-export type WindowMessage = {
-  type: 'STEP_SWITCHER_WINDOW';
-};
+export type WindowMessage =
+  | {
+      type: 'STEP_SWITCHER_WINDOW';
+    }
+  | {
+      type: 'SNAPSHOT_UPDATED';
+    };
 
 export type RuntimeResponse<T = unknown> =
   | { ok: true; data: T }

@@ -9,7 +9,7 @@
     "message": "Open or step through EasyTab switcher"
   },
   "searchPlaceholder": {
-    "message": "Filter tabs by title, URL, or group..."
+    "message": "Filter by title, pinyin, URL, or multiple keywords..."
   },
   "searchAriaLabel": {
     "message": "Search tabs"
@@ -637,5 +637,22 @@
         "content": "$1"
       }
     }
+  },
+  "actionUndoClose": {
+    "message": "Undo ⌘Z"
+  },
+  "toastRestoredTabs": {
+    "message": "Restored $1 tab(s)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "recentlyClosedTitle": {
+    "message": "Recently closed (click to restore)"
+  },
+  "actionRestoreTab": {
+    "message": "Restore"
   }
 }

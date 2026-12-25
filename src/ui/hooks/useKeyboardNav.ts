@@ -37,11 +37,13 @@ interface UseKeyboardNavOptions {
   shortcut: string;
   itemCount: number;
   searchFocused: boolean;
+  canUndoClose?: boolean;
   onMove: (delta: number) => void;
   onConfirm: () => void;
   onCancel: () => void;
   onQuickJump: (numberOneBased: number) => void;
   onCloseSelected: () => void;
+  onUndoClose?: () => void;
   onToggleMuteSelected: () => void;
   onTogglePinSelected: () => void;
   onOpenGroupMenu: () => void;
@@ -57,11 +59,13 @@ export function useKeyboardNav({
   shortcut,
   itemCount,
   searchFocused,
+  canUndoClose = false,
   onMove,
   onConfirm,
   onCancel,
   onQuickJump,
   onCloseSelected,
+  onUndoClose,
   onToggleMuteSelected,
   onTogglePinSelected,
   onOpenGroupMenu,
@@ -85,6 +89,20 @@ export function useKeyboardNav({
       if (e.key === 'Escape') {
         e.preventDefault();
         onCancel();
+        return;
+      }
+
+      // Cmd+Z / Ctrl+Z undoes recently closed tab(s) when an undo action is active
+      if (
+        canUndoClose &&
+        onUndoClose &&
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.code === 'KeyZ'
+      ) {
+        e.preventDefault();
+        onUndoClose();
         return;
       }
 

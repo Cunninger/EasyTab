@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, DEFAULT_SHORTCUT } from '../../core/defaults';
-import { splitDomainDisplay } from '../../core/domain';
+import { formatCompactUrlPath, splitDomainDisplay } from '../../core/domain';
 import { buildGroupedSections } from '../../core/grouping';
 import { t } from '../../core/i18n';
 import { getInitialSelectionIndex } from '../../core/mru';
@@ -10,7 +10,7 @@ import {
   getPeekHoverDelayMs,
   hasPointerMovedBeyondThreshold,
 } from '../../core/peek';
-import { filterAndRankTabs } from '../../core/search';
+import { filterAndRankTabs, filterRecentlyClosed } from '../../core/search';
 import { formatAltShortcut } from '../../core/shortcut';
 import type {
   ChromeGroupColor,
@@ -20,6 +20,7 @@ import type {
   HostMode,
   OverlayPeekState,
   OverlayPeekTransferResult,
+  RecentlyClosedItem,
   SwitcherSnapshot,
   TabGroupInfo,
   TabItem,
@@ -31,6 +32,7 @@ import { useKeyboardNav } from '../hooks/useKeyboardNav';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
 import { GroupHeader, isValidFaviconUrl } from './GroupHeader';
 import { GroupMenu } from './GroupMenu';
+import { HighlightText } from './HighlightText';
 import { TabRow } from './TabRow';
 
 const VIEW_MODES: readonly ViewMode[] = ['mru', 'tabGroups', 'window', 'domain'];
@@ -128,6 +130,7 @@ export function SwitcherApp({
   const [searchFocused, setSearchFocused] = useState(false);
   const [groupMenuTab, setGroupMenuTab] = useState<TabItem | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [undoCount, setUndoCount] = useState<number>(0);
   const [viewInitialized, setViewInitialized] = useState(
     Boolean(initialSnapshot || restoreState),
   );
@@ -191,15 +194,20 @@ export function SwitcherApp({
     dock: settings.peekDock,
   };
 
-  const showToast = useCallback((message: string) => {
+  const showToast = useCallback((message: string, undoTabCount = 0) => {
     setToast(message);
+    setUndoCount(undoTabCount);
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 2000);
+    toastTimerRef.current = window.setTimeout(
+      () => {
+        setToast(null);
+        setUndoCount(0);
+        toastTimerRef.current = null;
+      },
+      undoTabCount > 0 ? 5500 : 2000,
+    );
   }, []);
 
   const loadSnapshot = useCallback(async () => {
@@ -293,8 +301,27 @@ export function SwitcherApp({
         rootRef.current?.focus();
       }
     }, 10);
+
+    // Live sync when tabs/titles/groups change while panel is open
+    const handleLiveMessage = (msg: { type?: string } | undefined) => {
+      if (msg?.type === 'SNAPSHOT_UPDATED') {
+        void sendRuntimeMessage<SwitcherSnapshot>({ type: 'GET_SNAPSHOT' })
+          .then((next) => {
+            setSnapshot(next);
+          })
+          .catch(() => {});
+      }
+      return false;
+    };
+    if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+      chrome.runtime.onMessage.addListener(handleLiveMessage);
+    }
+
     return () => {
       window.clearTimeout(timer);
+      if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+        chrome.runtime.onMessage.removeListener(handleLiveMessage);
+      }
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
@@ -503,6 +530,10 @@ export function SwitcherApp({
   }, [snapshot, sections, selectedSectionId]);
 
   const isSearching = query.trim().length > 0;
+  const matchedClosed = useMemo<RecentlyClosedItem[]>(() => {
+    if (!isSearching || !snapshot?.recentlyClosed) return [];
+    return filterRecentlyClosed(snapshot.recentlyClosed, query, 5);
+  }, [isSearching, snapshot?.recentlyClosed, query]);
   const usesSectionFilter =
     isGroupedView && (groupLayout === 'sidebar' || groupLayout === 'pills') && !isSearching;
 
@@ -638,19 +669,48 @@ export function SwitcherApp({
   );
 
   const closeTabs = useCallback(
-    async (tabIds: number[], isGroup = false) => {
+    async (tabIds: number[], _isGroup = false) => {
       if (tabIds.length === 0) return;
       try {
         const next = await sendRuntimeMessage<SwitcherSnapshot>({ type: 'CLOSE_TABS', tabIds });
         setSnapshot(next);
-        if (isGroup) {
-          showToast(t('toastClosedGroup', String(tabIds.length)));
-        }
+        showToast(t('toastClosedGroup', String(tabIds.length)), tabIds.length);
       } catch (err) {
         showToast(t('toastError', err instanceof Error ? err.message : String(err)));
       }
     },
     [showToast],
+  );
+
+  const handleUndoClose = useCallback(async () => {
+    if (undoCount <= 0) return;
+    const countToRestore = undoCount;
+    setUndoCount(0);
+    try {
+      const res = await sendRuntimeMessage<{ restoredCount: number; snapshot: SwitcherSnapshot }>({
+        type: 'UNDO_CLOSE_TABS',
+        count: countToRestore,
+      });
+      setSnapshot(res.snapshot);
+      if (res.restoredCount > 0) {
+        showToast(t('toastRestoredTabs', String(res.restoredCount)));
+      }
+    } catch (err) {
+      showToast(t('toastError', err instanceof Error ? err.message : String(err)));
+    }
+  }, [undoCount, showToast]);
+
+  const handleRestoreClosedSession = useCallback(
+    async (sessionId: string) => {
+      cancelPendingPeek();
+      try {
+        await sendRuntimeMessage({ type: 'RESTORE_CLOSED_SESSION', sessionId });
+        onRequestClose('confirm');
+      } catch (err) {
+        showToast(t('toastError', err instanceof Error ? err.message : String(err)));
+      }
+    },
+    [cancelPendingPeek, onRequestClose, showToast],
   );
 
   const toggleMute = useCallback(
@@ -730,7 +790,7 @@ export function SwitcherApp({
           groupId,
         });
         setSnapshot(res.snapshot);
-        showToast(t('toastClosedGroup', String(res.closedCount)));
+        showToast(t('toastClosedGroup', String(res.closedCount)), res.closedCount);
       } catch (err) {
         showToast(t('toastError', err instanceof Error ? err.message : String(err)));
       }
@@ -813,6 +873,7 @@ export function SwitcherApp({
     shortcut: snapshot?.shortcut || DEFAULT_SHORTCUT,
     itemCount: visibleTabs.length,
     searchFocused,
+    canUndoClose: undoCount > 0,
     onMove: moveSelection,
     onConfirm: confirmSelected,
     onCancel: () => {
@@ -824,6 +885,7 @@ export function SwitcherApp({
       const tab = visibleTabs[selectedIndex];
       if (tab) void closeTabs([tab.id]);
     },
+    onUndoClose: () => void handleUndoClose(),
     onToggleMuteSelected: () => {
       const tab = visibleTabs[selectedIndex];
       if (tab) void toggleMute(tab);
@@ -979,6 +1041,7 @@ export function SwitcherApp({
                   groupInfo={groupInfo}
                   selected={isSelected}
                   quickNumber={quickNumber}
+                  highlightQuery={isSearching ? query : undefined}
                   showWindowBadge={settings.showWindowBadge}
                   showGroupBadge={settings.showGroupBadge}
                   showQuickNumbers={settings.showQuickNumbers}
@@ -1006,6 +1069,78 @@ export function SwitcherApp({
     );
   };
 
+  const renderRecentlyClosedBlock = () => {
+    if (!isSearching || matchedClosed.length === 0) return null;
+    return (
+      <div class="et-group-card mt-[8px] flex flex-col" data-grp-accent="grey" data-bar="left">
+        <div class="flex h-[28px] items-center justify-between border-b border-[var(--et-divider)] bg-[var(--et-card-header-bg)] px-[10px] text-[11px] font-semibold text-[var(--et-text-muted)]">
+          <span>{t('recentlyClosedTitle')}</span>
+          <span class="rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[0.5px] text-[10px] tabular-nums">
+            {matchedClosed.length}
+          </span>
+        </div>
+        <div class="flex flex-col p-[5px]" style={{ gap: 'var(--et-row-gap)' }}>
+          {matchedClosed.map((item) => {
+            const pathHint = formatCompactUrlPath(item.url);
+            const hasFav = isValidFaviconUrl(item.favIconUrl);
+            return (
+              <button
+                key={item.sessionId}
+                type="button"
+                onClick={() => void handleRestoreClosedSession(item.sessionId)}
+                style={{
+                  height: 'var(--et-row-height)',
+                  paddingLeft: 'var(--et-row-px)',
+                  paddingRight: 'var(--et-row-px)',
+                }}
+                class="flex w-full items-center justify-between gap-[8px] rounded-[8px] border border-transparent bg-transparent text-left transition-colors hover:bg-[var(--et-surface-hover)] cursor-pointer"
+              >
+                <div class="flex min-w-0 flex-1 items-center gap-[9px] opacity-80">
+                  <div
+                    style={{ width: 'var(--et-icon-size)', height: 'var(--et-icon-size)' }}
+                    class="flex shrink-0 items-center justify-center overflow-hidden rounded-[4px]"
+                  >
+                    {hasFav ? (
+                      <img
+                        src={item.favIconUrl}
+                        alt=""
+                        width={16}
+                        height={16}
+                        class="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <span class="text-[11px] text-[var(--et-text-faint)]">↺</span>
+                    )}
+                  </div>
+                  <div class="flex min-w-0 flex-1 items-baseline gap-[8px]">
+                    <span
+                      style={{ fontSize: 'var(--et-font-row)' }}
+                      class="truncate font-medium text-[var(--et-text)]"
+                      title={item.title}
+                    >
+                      <HighlightText text={item.title} query={query} />
+                    </span>
+                    {pathHint && (
+                      <span
+                        class="max-w-[180px] shrink-0 truncate text-[11px] text-[var(--et-text-faint)]"
+                        title={item.url}
+                      >
+                        <HighlightText text={pathHint} query={query} allowFuzzy={false} />
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <span class="shrink-0 rounded-[5px] bg-[var(--et-accent-fill)] px-[7px] py-[1.5px] text-[10px] font-semibold text-[var(--et-accent)]">
+                  {t('actionRestoreTab')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const renderMruRows = () => (
     <div
       ref={listScrollRef}
@@ -1026,6 +1161,7 @@ export function SwitcherApp({
             groupInfo={groupInfo}
             selected={isSelected}
             quickNumber={quickNumber}
+            highlightQuery={isSearching ? query : undefined}
             showWindowBadge={settings.showWindowBadge}
             showGroupBadge={settings.showGroupBadge}
             showQuickNumbers={settings.showQuickNumbers}
@@ -1046,6 +1182,7 @@ export function SwitcherApp({
           />
         );
       })}
+      {renderRecentlyClosedBlock()}
     </div>
   );
 
@@ -1388,7 +1525,9 @@ export function SwitcherApp({
 
       {/* Main list area */}
       {!snapshot || visibleTabs.length === 0 ? (
-        <div class="flex-1 overflow-y-auto px-[12px] py-[10px]">{snapshot ? emptyBlock : null}</div>
+        <div class="et-scroll flex-1 overflow-y-auto px-[12px] py-[10px]">
+          {snapshot ? (matchedClosed.length > 0 ? renderRecentlyClosedBlock() : emptyBlock) : null}
+        </div>
       ) : !isGroupedView ? (
         renderMruRows()
       ) : groupLayout === 'sidebar' ? (
@@ -1468,6 +1607,7 @@ export function SwitcherApp({
             class="et-scroll h-full min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
           >
             {displayedSections.map((section) => renderSectionCard(section, 'left'))}
+            {renderRecentlyClosedBlock()}
           </div>
         </div>
       ) : groupLayout === 'grid' ? (
@@ -1488,6 +1628,7 @@ export function SwitcherApp({
           >
             {displayedSections.map((section) => renderSectionCard(section, 'top'))}
           </div>
+          {renderRecentlyClosedBlock()}
         </div>
       ) : (
         /* Scheme A & D: Vertical independent color-bar group cards */
@@ -1497,6 +1638,7 @@ export function SwitcherApp({
           class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
         >
           {displayedSections.map((section) => renderSectionCard(section, 'left'))}
+          {renderRecentlyClosedBlock()}
         </div>
       )}
 
@@ -1528,10 +1670,23 @@ export function SwitcherApp({
         </span>
       </div>
 
-      {/* Toast notification */}
+      {/* Toast notification (with optional Undo Close button) */}
       {toast && (
-        <div class="pointer-events-none absolute bottom-[38px] left-1/2 -translate-x-1/2 rounded-full bg-[rgba(20,22,28,0.9)] px-[13px] py-[5px] text-[11px] font-medium text-white shadow-lg">
-          {toast}
+        <div
+          class={`${
+            undoCount > 0 ? 'pointer-events-auto' : 'pointer-events-none'
+          } absolute bottom-[38px] left-1/2 -translate-x-1/2 flex items-center gap-[8px] rounded-full bg-[rgba(20,22,28,0.92)] px-[13px] py-[5px] text-[11px] font-medium text-white shadow-lg`}
+        >
+          <span>{toast}</span>
+          {undoCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleUndoClose()}
+              class="rounded-full bg-[var(--et-accent)] px-[8px] py-[1.5px] text-[10.5px] font-semibold text-white hover:opacity-90 cursor-pointer border-0"
+            >
+              {t('actionUndoClose')}
+            </button>
+          )}
         </div>
       )}
 
