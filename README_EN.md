@@ -41,7 +41,7 @@ With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny
   - **Recent (MRU)**: Ordered by most recently used tabs (persisted in `chrome.storage.session` across Service Worker sleep) with the previous tab pre-selected.
   - **Groups**: Mirrors Chrome native `tabGroups` (title, color, collapsed state) in real time.
   - **Windows**: Quickly locate and focus tabs across multiple windows.
-  - **Domains**: Aggregates by root domain (`eTLD+1`) or full hostname, with **one-click auto-grouping into native Chrome Tab Groups** (configurable minimum threshold, skip grouped/pinned, per-window isolation, and reuse of existing same-name groups).
+  - **Domains**: Supports root domain (`eTLD+1`), **second-level subdomain** (strips `www.`, splits `docs.github.com` and `api.github.com` into separate groups, quick **`Root | Sub`** toggle in the toolbar), and full hostname granularities, with **one-click auto-grouping into native Chrome Tab Groups** (configurable minimum threshold, skip grouped/pinned, per-window isolation, and reuse of existing same-name groups).
 - **Dual trigger modes & universal fallback**
   - Choose between **Toggle & Filter** or **Hold & Release (AltTab feel)**.
   - **On-demand script injection** works immediately on already-open tabs without reloading; automatically falls back to a toolbar popup or compact standalone window on `chrome://` and Web Store pages.
@@ -71,7 +71,7 @@ Click the **layout toggle icon** in the top-right bar of any grouped view (or ch
 
 ### Option 1: Download Release Archive (Recommended)
 
-1. Download the latest `easytab-0.1.0-chrome.zip` from [GitHub Releases](https://github.com/Cunninger/EasyTab/releases/latest) and unzip it.
+1. Download the latest `easytab-*-chrome.zip` from [GitHub Releases](https://github.com/Cunninger/EasyTab/releases/latest) and unzip it.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder.
 
@@ -115,7 +115,7 @@ Then load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
 ```bash
 npm install        # Install dependencies
 npm run dev        # Start dev server with HMR
-npm test           # Run Vitest unit tests (35 tests)
+npm test           # Run Vitest unit tests (37 tests)
 npm run typecheck  # Run strict TypeScript check
 npm run build      # Build production MV3 bundle (.output/chrome-mv3/)
 npm run zip        # Package release ZIP (.output/)

@@ -41,7 +41,7 @@
   - **最近（Recent / MRU）**：按最近访问顺序排列（`chrome.storage.session` 持久化，后台休眠不丢），默认选中上一活跃标签页。
   - **标签组（Groups）**：实时同步 Chrome 原生 `tabGroups` 的组名、颜色与折叠状态。
   - **窗口（Windows）**：跨窗口快速定位并聚焦目标窗口前台。
-  - **域名（Domains）**：支持 `eTLD+1` 主域名（合并 `docs.github.com` 与 `github.com`）或完整主机名聚合，**一键将同域名标签批量归入 Chrome 原生标签组**（支持最小阈值、跳过已分组 / 置顶、多窗口边界隔离与复用同名组）。
+  - **域名（Domains）**：支持 `eTLD+1` 主域名（合并 `docs.github.com` 与 `github.com`）、**平级二级域名**（自动忽略 `www.`，将 `docs.github.com` 与 `api.github.com` 独立成组，顶栏一键切换 **`主域名 | 二级`**）及完整主机名三档粒度；**一键将同域名标签批量归入 Chrome 原生标签组**（支持最小阈值、跳过已分组 / 置顶、多窗口边界隔离与复用同名组）。
 - **双触发手感 & 零死角可用**
   - 支持 **唤起筛选（Toggle）** 与 **按住连按、松开跳转（Hold & Release）** 两种触发手感。
   - 支持 **按需动态注入**，无需刷新老标签页即可弹出居中浮层；在 `chrome://`、应用商店等受限页自动降级为 Toolbar Popup 或独立小窗。
@@ -71,7 +71,7 @@
 
 ### 方式一：下载 Release 安装包（推荐）
 
-1. 前往 [GitHub Releases](https://github.com/Cunninger/EasyTab/releases/latest) 下载最新的 `easytab-0.1.0-chrome.zip` 并解压。
+1. 前往 [GitHub Releases](https://github.com/Cunninger/EasyTab/releases/latest) 下载最新的 `easytab-*-chrome.zip` 并解压。
 2. 打开 Chrome 访问 `chrome://extensions`，开启右上角 **开发者模式**。
 3. 点击 **加载已解压的扩展程序**，选择解压后的目录即可。
 
@@ -115,7 +115,7 @@ npm run build
 ```bash
 npm install        # 安装依赖
 npm run dev        # 开发模式（热更新）
-npm test           # 运行 Vitest 单元测试（35 条用例）
+npm test           # 运行 Vitest 单元测试（37 条用例）
 npm run typecheck  # TypeScript 严格类型检查
 npm run build      # 生产构建（输出至 .output/chrome-mv3/）
 npm run zip        # 打包发布 ZIP（输出至 .output/）

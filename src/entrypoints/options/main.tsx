@@ -278,7 +278,9 @@ function OptionsApp() {
                 EasyTab
               </div>
               <div class="text-[11px] text-[var(--opt-faint)] leading-tight mt-[2px]">
-                v0.1.0
+                v{typeof chrome !== 'undefined' && chrome.runtime?.getManifest
+                  ? chrome.runtime.getManifest().version
+                  : '0.2.0'}
               </div>
             </div>
           </div>
