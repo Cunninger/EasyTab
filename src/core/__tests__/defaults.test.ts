@@ -45,12 +45,14 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ enableNativeGroupActions: true }).enableNativeGroupActions).toBe(true);
     expect(DEFAULT_SETTINGS.sidebarHoverSwitch).toBe(true);
     expect(mergeSettings({ sidebarHoverSwitch: false }).sidebarHoverSwitch).toBe(false);
-    expect(DEFAULT_SETTINGS.previewMode).toBe('popover');
+    expect(DEFAULT_SETTINGS.previewMode).toBe('peek');
     expect(DEFAULT_SETTINGS.previewTrigger).toBe('hover');
+    expect(mergeSettings({ previewMode: 'popover' }).previewMode).toBe('popover');
     expect(mergeSettings({ previewMode: 'pane' }).previewMode).toBe('pane');
     expect(mergeSettings({ previewMode: 'off' }).previewMode).toBe('off');
-    expect(mergeSettings({ previewMode: 'invalid' as unknown as 'popover' }).previewMode).toBe(
-      'popover',
+    expect(mergeSettings({ previewMode: 'peek' }).previewMode).toBe('peek');
+    expect(mergeSettings({ previewMode: 'invalid' as unknown as 'peek' }).previewMode).toBe(
+      'peek',
     );
     expect(mergeSettings({ previewTrigger: 'hover-and-keyboard' }).previewTrigger).toBe(
       'hover-and-keyboard',

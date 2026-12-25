@@ -398,7 +398,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.6.0'}
+                  : '0.7.0'}
               </div>
             </div>
           </div>
@@ -811,6 +811,7 @@ function OptionsApp() {
                     onChange={(v) => void update('previewMode', v)}
                     options={[
                       { value: 'off', label: t('optPreviewOff') },
+                      { value: 'peek', label: t('optPreviewPeek') },
                       { value: 'popover', label: t('optPreviewPopover') },
                       { value: 'pane', label: t('optPreviewPane') },
                     ]}

@@ -9,7 +9,7 @@ export type GroupLayoutMode = 'cards' | 'sidebar' | 'grid' | 'pills';
 export type PanelSizeMode = 'compact' | 'standard' | 'wide';
 export type AccentColorMode = 'blue' | 'indigo' | 'violet' | 'emerald' | 'amber' | 'rose';
 export type GlassStyleMode = 'frosted' | 'crystal' | 'solid';
-export type PreviewMode = 'off' | 'popover' | 'pane';
+export type PreviewMode = 'off' | 'peek' | 'popover' | 'pane';
 export type PreviewTriggerMode = 'hover' | 'hover-and-keyboard';
 export type HostMode = 'overlay' | 'popup' | 'window';
 
@@ -132,6 +132,8 @@ export interface DomainAutoGroupResult {
 export type RuntimeMessage =
   | { type: 'GET_SNAPSHOT'; overrideWindowId?: number }
   | { type: 'GET_TAB_THUMBNAIL'; tabId: number; url: string }
+  | { type: 'PEEK_TAB'; tabId: number; windowId: number }
+  | { type: 'CANCEL_PEEK' }
   | { type: 'ACTIVATE_TAB'; tabId: number; windowId: number }
   | { type: 'CLOSE_TABS'; tabIds: number[] }
   | { type: 'TOGGLE_MUTE'; tabId: number; muted: boolean }
@@ -164,6 +166,10 @@ export type ContentMessage = {
   type: 'OPEN_OR_STEP_OVERLAY';
   triggerMode: TriggerMode;
   shortcut: string;
+};
+
+export type WindowMessage = {
+  type: 'STEP_SWITCHER_WINDOW';
 };
 
 export type RuntimeResponse<T = unknown> =

@@ -225,6 +225,7 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
 
   // Scale sidebar preview width gently from setting (180..320 -> 130..186)
   const previewSidebarPx = Math.round(130 + ((settings.sidebarWidth - 180) / 140) * 56);
+  const showPeekMock = settings.previewMode === 'peek';
   const showPaneMock = settings.previewMode === 'pane';
   const showPopoverMock = settings.previewMode === 'popover';
 
@@ -268,6 +269,12 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
         class="et-root et-glass w-full max-w-[560px] rounded-[13px] overflow-hidden"
         aria-hidden="true"
       >
+        {showPeekMock && (
+          <div class="flex items-center gap-[5px] border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[10px] py-[4px] text-[9px] font-medium text-[var(--et-accent)]">
+            <span class="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--et-accent)]" />
+            <span class="truncate">{t('peekBannerHint')}</span>
+          </div>
+        )}
         {settings.showSearchBar && (
           <div class="flex items-center gap-[7px] border-b border-[var(--et-divider)] px-[11px] py-[7px]">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" class="shrink-0 text-[var(--et-text-faint)]">

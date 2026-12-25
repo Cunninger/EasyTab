@@ -72,11 +72,17 @@ function computeOverlayWidth(
 
 interface SwitcherAppProps {
   hostMode: HostMode;
+  peekMode?: boolean;
   stepSignal?: number;
-  onRequestClose: () => void;
+  onRequestClose: (reason?: 'confirm' | 'cancel') => void;
 }
 
-export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: SwitcherAppProps) {
+export function SwitcherApp({
+  hostMode,
+  peekMode = false,
+  stepSignal = 0,
+  onRequestClose,
+}: SwitcherAppProps) {
   const [snapshot, setSnapshot] = useState<SwitcherSnapshot | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(DEFAULT_SETTINGS.defaultViewMode);
   const [groupLayout, setGroupLayout] = useState<GroupLayoutMode>(DEFAULT_SETTINGS.groupLayout);
@@ -108,13 +114,18 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const hoverTimerRef = useRef<number | null>(null);
   const previewEnterTimerRef = useRef<number | null>(null);
   const previewLeaveTimerRef = useRef<number | null>(null);
+  const peekTimerRef = useRef<number | null>(null);
+  const hasUserNavigatedRef = useRef(false);
   const hoveredPreviewRef = useRef<{ tab: TabItem; anchorRect: DOMRect } | null>(null);
   const thumbnailMapRef = useRef<Map<string, string | null>>(new Map());
   const lastStepSignalRef = useRef(stepSignal);
 
   const settings = snapshot?.settings ?? DEFAULT_SETTINGS;
   const nativeGroupEnabled = settings.enableNativeGroupActions;
-  const effectivePreviewMode: PreviewMode = hostMode === 'overlay' ? settings.previewMode : 'off';
+  const effectivePreviewMode: PreviewMode =
+    !peekMode && hostMode === 'overlay' && settings.previewMode !== 'peek'
+      ? settings.previewMode
+      : 'off';
   const resolvedTheme = useResolvedTheme(settings.theme);
 
   hoveredPreviewRef.current = hoveredPreview;
@@ -173,8 +184,33 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       if (previewLeaveTimerRef.current !== null) {
         window.clearTimeout(previewLeaveTimerRef.current);
       }
+      if (peekTimerRef.current !== null) {
+        window.clearTimeout(peekTimerRef.current);
+      }
     };
   }, []);
+
+  const cancelPendingPeek = useCallback(() => {
+    if (peekTimerRef.current !== null) {
+      window.clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+    }
+  }, []);
+
+  const schedulePeekTab = useCallback(
+    (tab: TabItem, delayMs: number) => {
+      cancelPendingPeek();
+      peekTimerRef.current = window.setTimeout(() => {
+        peekTimerRef.current = null;
+        void sendRuntimeMessage({
+          type: 'PEEK_TAB',
+          tabId: tab.id,
+          windowId: tab.windowId,
+        }).catch(() => {});
+      }, delayMs);
+    },
+    [cancelPendingPeek],
+  );
 
   const clearPreviewTimers = useCallback(() => {
     if (previewEnterTimerRef.current !== null) {
@@ -194,6 +230,10 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
   const handleRowHoverEnter = useCallback(
     (tab: TabItem, el: HTMLDivElement) => {
+      if (peekMode) {
+        schedulePeekTab(tab, 120);
+        return;
+      }
       if (effectivePreviewMode === 'off') return;
       if (previewLeaveTimerRef.current !== null) {
         window.clearTimeout(previewLeaveTimerRef.current);
@@ -214,6 +254,10 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   );
 
   const handleRowHoverLeave = useCallback(() => {
+    if (peekMode) {
+      cancelPendingPeek();
+      return;
+    }
     if (previewEnterTimerRef.current !== null) {
       window.clearTimeout(previewEnterTimerRef.current);
       previewEnterTimerRef.current = null;
@@ -354,10 +398,33 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   useEffect(() => {
     if (stepSignal === lastStepSignalRef.current) return;
     lastStepSignalRef.current = stepSignal;
+    hasUserNavigatedRef.current = true;
     if (visibleTabs.length > 0) {
       setSelectedIndex((prev) => (prev + 1) % visibleTabs.length);
     }
   }, [stepSignal, visibleTabs.length]);
+
+  useEffect(() => {
+    if (
+      !peekMode ||
+      settings.previewTrigger !== 'hover-and-keyboard' ||
+      !hasUserNavigatedRef.current ||
+      groupMenuTab !== null
+    ) {
+      return;
+    }
+    const tab = visibleTabs[selectedIndex];
+    if (tab) {
+      schedulePeekTab(tab, 70);
+    }
+  }, [
+    peekMode,
+    settings.previewTrigger,
+    groupMenuTab,
+    visibleTabs,
+    selectedIndex,
+    schedulePeekTab,
+  ]);
 
   useEffect(() => {
     if (selectedIndex < 0) return;
@@ -454,6 +521,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const moveSelection = useCallback(
     (delta: number) => {
       if (visibleTabs.length === 0) return;
+      hasUserNavigatedRef.current = true;
       setSelectedIndex((prev) => {
         const base = prev < 0 ? 0 : prev;
         return (base + delta + visibleTabs.length) % visibleTabs.length;
@@ -464,14 +532,15 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
   const activateTab = useCallback(
     async (tab: TabItem) => {
+      cancelPendingPeek();
       try {
         await sendRuntimeMessage({ type: 'ACTIVATE_TAB', tabId: tab.id, windowId: tab.windowId });
-        onRequestClose();
+        onRequestClose('confirm');
       } catch (err) {
         showToast(t('toastError', err instanceof Error ? err.message : String(err)));
       }
     },
-    [onRequestClose, showToast],
+    [cancelPendingPeek, onRequestClose, showToast],
   );
 
   const confirmSelected = useCallback(() => {
@@ -665,7 +734,10 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     searchFocused,
     onMove: moveSelection,
     onConfirm: confirmSelected,
-    onCancel: onRequestClose,
+    onCancel: () => {
+      cancelPendingPeek();
+      onRequestClose('cancel');
+    },
     onQuickJump: quickJump,
     onCloseSelected: () => {
       const tab = visibleTabs[selectedIndex];
@@ -720,7 +792,11 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     effectivePreviewMode === 'pane',
   );
   const sidebarWidthPx =
-    hostMode === 'popup' ? Math.min(settings.sidebarWidth, 190) : settings.sidebarWidth;
+    hostMode === 'popup'
+      ? Math.min(settings.sidebarWidth, 190)
+      : peekMode
+        ? Math.min(settings.sidebarWidth, 200)
+        : settings.sidebarWidth;
 
   const previewGroupInfo =
     previewTab && previewTab.groupId !== -1 ? groupsById.get(previewTab.groupId) : undefined;
@@ -920,8 +996,16 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
           : 'h-full w-full bg-[var(--et-panel-bg)]'
       }`}
     >
+      {/* Live Peek status banner */}
+      {peekMode && (
+        <div class="shrink-0 flex items-center gap-[6px] border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[12px] py-[5px] text-[11px] font-medium text-[var(--et-accent)]">
+          <span class="h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--et-accent)]" />
+          <span class="truncate">{t('peekBannerHint')}</span>
+        </div>
+      )}
+
       {/* Fallback notice on restricted pages */}
-      {hostMode !== 'overlay' && snapshot?.isRestrictedFallback && (
+      {!peekMode && hostMode !== 'overlay' && snapshot?.isRestrictedFallback && (
         <div class="shrink-0 border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[14px] py-[5px] text-[11px] text-[var(--et-text-muted)]">
           {t('fallbackNotice')}
         </div>

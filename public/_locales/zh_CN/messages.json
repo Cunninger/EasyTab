@@ -496,7 +496,13 @@
     "message": "标签页缩略图预览"
   },
   "optPreviewModeDesc": {
-    "message": "预览已访问标签页的实时画面；未访问或受限页面自动展示精致站点卡片。"
+    "message": "背后实时窥视会在独立浮窗下实时展示真实网页（Esc 自动还原）；也可选悬浮预览卡或右侧固定预览栏。"
+  },
+  "optPreviewPeek": {
+    "message": "背后实时窥视"
+  },
+  "peekBannerHint": {
+    "message": "实时窥视中 · 悬停预览背后网页，Esc 自动还原原标签"
   },
   "optPreviewOff": {
     "message": "关闭"

@@ -10,6 +10,7 @@ import {
 import { pickStableGroupColor } from '../core/domain';
 import { planDomainAutoGroup } from '../core/grouping';
 import { reconcileMru, recordTabActivation, removeTabFromMru, sortTabsByMru } from '../core/mru';
+import { buildRestoreTargets, computePeekWindowBounds } from '../core/peek';
 import { isRestrictedUrl } from '../core/restricted';
 import {
   arrayBufferToBase64,
@@ -32,7 +33,19 @@ import type {
   TabGroupInfo,
   TabItem,
   WindowInfo,
+  WindowMessage,
 } from '../core/types';
+
+interface PeekSession {
+  windowId: number;
+  originWindowId: number | null;
+  originTabId: number | null;
+  originalActiveByWindow: Map<number, number>;
+  touchedWindows: Set<number>;
+  currentPeekedTabId: number | null;
+  confirmed: boolean;
+  openedAt: number;
+}
 
 let mruCache: number[] | null = null;
 let mruLoadPromise: Promise<number[]> | null = null;
@@ -41,6 +54,93 @@ let thumbnailLoadPromise: Promise<ThumbnailCacheMap> | null = null;
 let lastCaptureTimestamp = 0;
 let captureDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let fallbackWindowId: number | null = null;
+let peekSession: PeekSession | null = null;
+
+async function restorePeekOrigin(
+  session: PeekSession,
+  excludeWindowId?: number,
+  focusOrigin = true,
+): Promise<void> {
+  const targets = buildRestoreTargets(
+    session.originalActiveByWindow,
+    session.touchedWindows,
+    excludeWindowId,
+  );
+  for (const target of targets) {
+    try {
+      await chrome.tabs.update(target.tabId, { active: true });
+    } catch {
+      // Tab may already be closed
+    }
+  }
+  if (focusOrigin && session.originWindowId !== null) {
+    try {
+      await chrome.windows.update(session.originWindowId, { focused: true });
+    } catch {
+      // Origin window may already be closed
+    }
+  }
+}
+
+async function openPeekWindow(settings: EasyTabSettings): Promise<void> {
+  if (peekSession !== null) {
+    try {
+      await chrome.windows.update(peekSession.windowId, { focused: true });
+      const msg: WindowMessage = { type: 'STEP_SWITCHER_WINDOW' };
+      await chrome.runtime.sendMessage(msg).catch(() => {});
+      return;
+    } catch {
+      peekSession = null;
+    }
+  }
+
+  const [normalWindows, activeTabs] = await Promise.all([
+    chrome.windows.getAll({ windowTypes: ['normal'] }),
+    chrome.tabs.query({ active: true, windowType: 'normal' }),
+  ]);
+
+  const originalActiveByWindow = new Map<number, number>();
+  for (const t of activeTabs) {
+    if (typeof t.windowId === 'number' && typeof t.id === 'number') {
+      originalActiveByWindow.set(t.windowId, t.id);
+    }
+  }
+
+  const originWindow = normalWindows.find((w) => w.focused) ?? normalWindows[0] ?? null;
+  const originWindowId = originWindow?.id ?? null;
+  const originTabId =
+    originWindowId !== null ? (originalActiveByWindow.get(originWindowId) ?? null) : null;
+
+  const bounds = computePeekWindowBounds(originWindow, {
+    isGroupedView: settings.defaultViewMode !== 'mru',
+    groupLayout: settings.groupLayout,
+    panelSize: settings.panelSize,
+  });
+
+  const created = await chrome.windows.create({
+    url: chrome.runtime.getURL('popup.html?mode=window&peek=1'),
+    type: 'popup',
+    width: bounds.width,
+    height: bounds.height,
+    left: bounds.left,
+    top: bounds.top,
+    focused: true,
+  });
+
+  if (typeof created?.id === 'number') {
+    fallbackWindowId = created.id;
+    peekSession = {
+      windowId: created.id,
+      originWindowId,
+      originTabId,
+      originalActiveByWindow,
+      touchedWindows: new Set(),
+      currentPeekedTabId: originTabId,
+      confirmed: false,
+      openedAt: Date.now(),
+    };
+  }
+}
 
 const MIN_CAPTURE_INTERVAL_MS = 650;
 
@@ -291,8 +391,12 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
     };
   });
 
+  const effectiveOverrideWindowId =
+    overrideWindowId ?? peekSession?.originWindowId ?? undefined;
+
   const focusedWindow =
-    (overrideWindowId !== undefined && sortedWindows.find((w) => w.id === overrideWindowId)) ||
+    (effectiveOverrideWindowId !== undefined &&
+      sortedWindows.find((w) => w.id === effectiveOverrideWindowId)) ||
     sortedWindows.find((w) => w.focused) ||
     sortedWindows[0] ||
     null;
@@ -306,7 +410,10 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
 
   const activeTabInCurrent =
     validTabs.find((t) => t.windowId === currentWindowId && t.active) ?? null;
-  const activeTabId = activeTabInCurrent?.id ?? null;
+  const activeTabId =
+    peekSession && !peekSession.confirmed && peekSession.originTabId !== null
+      ? peekSession.originTabId
+      : (activeTabInCurrent?.id ?? null);
 
   const reconciledMru = reconcileMru(
     mruOrder,
@@ -468,6 +575,10 @@ function isOwnOptionsUrl(rawUrl: string | undefined): boolean {
 
 async function handleToggleCommand(): Promise<void> {
   const settings = await readSettings();
+  if (settings.previewMode === 'peek') {
+    await openPeekWindow(settings);
+    return;
+  }
   if (settings.presentationMode === 'popup') {
     await openFallbackPopup();
     return;
@@ -578,7 +689,53 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
       return getValidThumbnail(cache, message.tabId, message.url);
     }
 
+    case 'PEEK_TAB': {
+      if (!peekSession || peekSession.confirmed) return false;
+      if (peekSession.currentPeekedTabId === message.tabId) return true;
+      peekSession.touchedWindows.add(message.windowId);
+      peekSession.currentPeekedTabId = message.tabId;
+      try {
+        await chrome.tabs.update(message.tabId, { active: true });
+      } catch {
+        // Tab may already be closed
+      }
+      return true;
+    }
+
+    case 'CANCEL_PEEK': {
+      const session = peekSession;
+      if (session) {
+        session.confirmed = true;
+        peekSession = null;
+        const winId = session.windowId;
+        if (fallbackWindowId === winId) {
+          fallbackWindowId = null;
+        }
+        await restorePeekOrigin(session, undefined, true);
+        try {
+          await chrome.windows.remove(winId);
+        } catch {
+          // Already closed
+        }
+      }
+      return true;
+    }
+
     case 'ACTIVATE_TAB': {
+      const session = peekSession;
+      if (session) {
+        session.confirmed = true;
+        peekSession = null;
+        await restorePeekOrigin(session, message.windowId, false);
+        if (fallbackWindowId === session.windowId) {
+          fallbackWindowId = null;
+        }
+        try {
+          await chrome.windows.remove(session.windowId);
+        } catch {
+          // Already closed
+        }
+      }
       await chrome.windows.update(message.windowId, { focused: true });
       await chrome.tabs.update(message.tabId, { active: true });
       const current = await ensureMruLoaded();
@@ -710,6 +867,7 @@ export default defineBackground(() => {
   void ensureThumbnailsLoaded();
 
   chrome.tabs.onActivated.addListener(({ tabId }) => {
+    if (peekSession && !peekSession.confirmed) return;
     void (async () => {
       const current = await ensureMruLoaded();
       await persistMru(recordTabActivation(current, tabId));
@@ -739,10 +897,32 @@ export default defineBackground(() => {
     if (windowId === fallbackWindowId) {
       fallbackWindowId = null;
     }
+    if (peekSession && windowId === peekSession.windowId) {
+      const session = peekSession;
+      peekSession = null;
+      if (!session.confirmed) {
+        void restorePeekOrigin(session, undefined, true);
+      }
+    }
   });
 
   chrome.windows.onFocusChanged.addListener((windowId) => {
-    if (windowId === chrome.windows.WINDOW_ID_NONE || windowId === fallbackWindowId) return;
+    if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+    if (peekSession && windowId === peekSession.windowId) return;
+    if (
+      peekSession &&
+      !peekSession.confirmed &&
+      Date.now() - peekSession.openedAt > 350
+    ) {
+      const session = peekSession;
+      session.confirmed = true;
+      peekSession = null;
+      if (fallbackWindowId === session.windowId) {
+        fallbackWindowId = null;
+      }
+      void chrome.windows.remove(session.windowId).catch(() => {});
+    }
+    if (windowId === fallbackWindowId) return;
     void (async () => {
       try {
         const [activeTab] = await chrome.tabs.query({ active: true, windowId });

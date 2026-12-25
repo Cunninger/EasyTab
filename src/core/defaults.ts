@@ -45,7 +45,7 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   showWindowBadge: true,
   showGroupBadge: true,
   showQuickNumbers: true,
-  previewMode: 'popover',
+  previewMode: 'peek',
   previewTrigger: 'hover',
 };
 
@@ -67,7 +67,7 @@ const VALID_ACCENT: readonly AccentColorMode[] = [
 const VALID_GLASS: readonly GlassStyleMode[] = ['frosted', 'crystal', 'solid'];
 const VALID_PANEL_SIZE: readonly PanelSizeMode[] = ['compact', 'standard', 'wide'];
 const VALID_DENSITY: readonly DensityMode[] = ['compact', 'comfortable'];
-const VALID_PREVIEW_MODE: readonly PreviewMode[] = ['off', 'popover', 'pane'];
+const VALID_PREVIEW_MODE: readonly PreviewMode[] = ['off', 'peek', 'popover', 'pane'];
 const VALID_PREVIEW_TRIGGER: readonly PreviewTriggerMode[] = ['hover', 'hover-and-keyboard'];
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

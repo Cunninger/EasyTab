@@ -496,7 +496,13 @@
     "message": "Tab thumbnail preview"
   },
   "optPreviewModeDesc": {
-    "message": "Preview live cached screenshots of visited tabs, with a rich site card fallback for cold or restricted tabs."
+    "message": "Live peek shows the real webpage behind a docked floating switcher (Esc restores your tab); or choose Floating card / Right pane."
+  },
+  "optPreviewPeek": {
+    "message": "Live peek"
+  },
+  "peekBannerHint": {
+    "message": "Live Peek · Hover to preview behind, Esc restores original tab"
   },
   "optPreviewOff": {
     "message": "Off"
