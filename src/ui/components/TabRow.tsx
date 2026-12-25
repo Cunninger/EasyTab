@@ -97,7 +97,7 @@ export function TabRow({
         backgroundColor: selected ? 'var(--et-accent-fill)' : 'transparent',
         boxShadow: selected ? '0 0 0 1px var(--et-accent-fill)' : 'none',
       }}
-      class="group relative flex w-full cursor-pointer items-center justify-between gap-[8px] transition-[background-color,border-color] duration-75"
+      class="group relative flex w-full shrink-0 cursor-pointer items-center justify-between gap-[8px] transition-[background-color,border-color] duration-75"
     >
       {/* Left: favicon + title */}
       <div class="flex min-w-0 flex-1 items-center gap-[9px]">

@@ -374,6 +374,7 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+              gridAutoRows: 'max-content',
               gap: '8px',
               alignItems: 'start',
             }}

@@ -1035,14 +1035,18 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         <div
           role="listbox"
           class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[12px]"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: useGridCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
-            gap: '10px',
-            alignItems: 'start',
-          }}
         >
-          {displayedSections.map((section) => renderSectionCard(section, 'top'))}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: useGridCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+              gridAutoRows: 'max-content',
+              gap: '10px',
+              alignItems: 'start',
+            }}
+          >
+            {displayedSections.map((section) => renderSectionCard(section, 'top'))}
+          </div>
         </div>
       ) : (
         /* Scheme A & D: Vertical independent color-bar group cards */
