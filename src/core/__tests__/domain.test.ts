@@ -35,6 +35,49 @@ describe('domain', () => {
     });
   });
 
+  it('groups by second-level subdomain while stripping www and collapsing deeper levels', () => {
+    expect(extractDomainKey('https://github.com/a', 'subdomain')).toEqual({
+      key: 'github.com',
+      isInternal: false,
+    });
+    expect(extractDomainKey('https://www.github.com/a', 'subdomain')).toEqual({
+      key: 'github.com',
+      isInternal: false,
+    });
+    expect(extractDomainKey('https://docs.github.com/a', 'subdomain')).toEqual({
+      key: 'docs.github.com',
+      isInternal: false,
+    });
+    expect(extractDomainKey('https://api.github.com/a', 'subdomain')).toEqual({
+      key: 'api.github.com',
+      isInternal: false,
+    });
+    expect(extractDomainKey('https://v2.docs.github.com/a', 'subdomain')).toEqual({
+      key: 'docs.github.com',
+      isInternal: false,
+    });
+    expect(extractDomainKey('https://www.docs.github.com/a', 'subdomain')).toEqual({
+      key: 'docs.github.com',
+      isInternal: false,
+    });
+    expect(extractDomainKey('https://a.b.example.com.cn/x', 'subdomain')).toEqual({
+      key: 'b.example.com.cn',
+      isInternal: false,
+    });
+    expect(extractDomainKey('http://localhost:3000/app', 'subdomain')).toEqual({
+      key: 'localhost',
+      isInternal: false,
+    });
+    expect(extractDomainKey('http://127.0.0.1:8080', 'subdomain')).toEqual({
+      key: '127.0.0.1',
+      isInternal: false,
+    });
+    expect(extractDomainKey('chrome://settings', 'subdomain')).toEqual({
+      key: INTERNAL_DOMAIN_KEY,
+      isInternal: true,
+    });
+  });
+
   it('handles localhost and IP addresses', () => {
     expect(extractDomainKey('http://localhost:3000/app', 'etld1')).toEqual({
       key: 'localhost',

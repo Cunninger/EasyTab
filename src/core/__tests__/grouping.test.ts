@@ -172,4 +172,39 @@ describe('planDomainAutoGroup', () => {
     expect(plan).toHaveLength(1);
     expect(plan[0]!.tabIds).toEqual([1]);
   });
+
+  it('splits docs and api subdomains while merging www with root in subdomain granularity', () => {
+    const subTabs: TabItem[] = [
+      makeTab({ id: 1, url: 'https://www.github.com/a' }),
+      makeTab({ id: 2, url: 'https://github.com/b' }),
+      makeTab({ id: 3, url: 'https://docs.github.com/c' }),
+      makeTab({ id: 4, url: 'https://v2.docs.github.com/d' }),
+      makeTab({ id: 5, url: 'https://api.github.com/e' }),
+    ];
+
+    const sections = buildGroupedSections(
+      subTabs,
+      [],
+      [{ id: 1, windowIndex: 1, focused: true }],
+      'domain',
+      'subdomain',
+      labels,
+    );
+    expect(sections.map((s) => `${s.title}:${s.count}`)).toEqual([
+      'docs.github.com:2',
+      'github.com:2',
+      'api.github.com:1',
+    ]);
+
+    const plan = planDomainAutoGroup(subTabs, [], {
+      granularity: 'subdomain',
+      minTabsToGroup: 2,
+      skipGrouped: true,
+      skipPinned: true,
+    });
+    expect(plan.map((p) => `${p.domainKey}:${p.tabIds.join(',')}`).sort()).toEqual([
+      'docs.github.com:3,4',
+      'github.com:1,2',
+    ]);
+  });
 });

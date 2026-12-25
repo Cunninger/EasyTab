@@ -429,6 +429,7 @@ function OptionsApp() {
                   onChange={(v) => void update('domainGranularity', v)}
                   options={[
                     { value: 'etld1', label: t('optSegEtld1') },
+                    { value: 'subdomain', label: t('optSegSubdomain') },
                     { value: 'hostname', label: t('optSegHostname') },
                   ]}
                 />

@@ -60,11 +60,34 @@ export function extractDomainKey(
   }
 
   const parsed = parse(hostname, { allowPrivateDomains: true });
-  if (parsed.domain) {
-    return { key: parsed.domain.toLowerCase(), isInternal: false };
+  const rootDomain = parsed.domain ? parsed.domain.toLowerCase() : null;
+  if (!rootDomain) {
+    return { key: hostname, isInternal: false };
   }
 
-  return { key: hostname, isInternal: false };
+  if (granularity === 'etld1') {
+    return { key: rootDomain, isInternal: false };
+  }
+
+  // granularity === 'subdomain': strip leading "www." and keep at most one subdomain label above eTLD+1
+  let sub = (parsed.subdomain ?? '').toLowerCase();
+  if (sub === 'www') {
+    sub = '';
+  } else if (sub.startsWith('www.')) {
+    sub = sub.slice(4);
+  }
+
+  if (!sub) {
+    return { key: rootDomain, isInternal: false };
+  }
+
+  const labels = sub.split('.').filter(Boolean);
+  const secondLevelLabel = labels[labels.length - 1];
+  if (!secondLevelLabel) {
+    return { key: rootDomain, isInternal: false };
+  }
+
+  return { key: `${secondLevelLabel}.${rootDomain}`, isInternal: false };
 }
 
 export function pickStableGroupColor(seed: string): ChromeGroupColor {

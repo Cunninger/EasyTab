@@ -8,6 +8,7 @@ import { formatAltShortcut } from '../../core/shortcut';
 import type {
   ChromeGroupColor,
   DomainAutoGroupResult,
+  DomainGranularity,
   GroupLayoutMode,
   HostMode,
   SwitcherSnapshot,
@@ -54,6 +55,9 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const [snapshot, setSnapshot] = useState<SwitcherSnapshot | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(DEFAULT_SETTINGS.defaultViewMode);
   const [groupLayout, setGroupLayout] = useState<GroupLayoutMode>(DEFAULT_SETTINGS.groupLayout);
+  const [domainGranularity, setDomainGranularity] = useState<DomainGranularity>(
+    DEFAULT_SETTINGS.domainGranularity,
+  );
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -90,6 +94,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       if (!viewInitialized) {
         setViewMode(next.settings.defaultViewMode);
         setGroupLayout(next.settings.groupLayout);
+        setDomainGranularity(next.settings.domainGranularity);
         setViewInitialized(true);
       }
       return next;
@@ -145,7 +150,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       snapshot.groups,
       snapshot.windows,
       viewMode,
-      snapshot.settings.domainGranularity,
+      domainGranularity,
       {
         ungrouped: t('groupUngrouped'),
         internal: t('groupInternal'),
@@ -153,7 +158,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         windowTitle: (index) => t('groupWindowTitle', String(index)),
       },
     );
-  }, [snapshot, filteredTabs, viewMode]);
+  }, [snapshot, filteredTabs, viewMode, domainGranularity]);
 
   // Ensure selectedSectionId stays valid
   useEffect(() => {
@@ -322,6 +327,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         >({
           type: 'GROUP_BY_DOMAIN',
           targetDomainKey,
+          granularity: domainGranularity,
         });
         setSnapshot(res.snapshot);
         if (res.groupedTabCount > 0) {
@@ -335,7 +341,22 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         showToast(t('toastError', err instanceof Error ? err.message : String(err)));
       }
     },
-    [showToast],
+    [showToast, domainGranularity],
+  );
+
+  const switchDomainGranularity = useCallback(
+    (next: DomainGranularity) => {
+      setDomainGranularity(next);
+      setSelectedSectionId(null);
+      setSnapshot((prev) =>
+        prev ? { ...prev, settings: { ...prev.settings, domainGranularity: next } } : prev,
+      );
+      void sendRuntimeMessage({
+        type: 'SAVE_SETTINGS',
+        patch: { domainGranularity: next },
+      }).catch(() => {});
+    },
+    [],
   );
 
   const closeNativeGroup = useCallback(
@@ -680,14 +701,14 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       )}
 
       {/* View switcher, layout switcher & domain auto-group bar */}
-      <div class="flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[10px] py-[6px]">
+      <div class="flex items-center justify-between gap-[6px] border-b border-[var(--et-divider)] px-[10px] py-[6px]">
         <div class="flex items-center gap-[2px] rounded-[7px] bg-[var(--et-surface-subtle)] p-[2px]">
           {VIEW_MODES.map((mode) => (
             <button
               key={mode}
               type="button"
               onClick={() => setViewMode(mode)}
-              class={`rounded-[5px] px-[8px] py-[3px] text-[11px] font-medium transition-colors ${
+              class={`rounded-[5px] px-[8px] py-[3px] text-[11px] font-medium whitespace-nowrap transition-colors ${
                 viewMode === mode
                   ? 'bg-[var(--et-accent)] text-white shadow-sm'
                   : 'text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
@@ -699,11 +720,41 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         </div>
 
         <div class="flex items-center gap-[4px]">
+          {viewMode === 'domain' && (
+            <div
+              class="flex items-center gap-[1px] rounded-[6px] bg-[var(--et-surface-subtle)] p-[2px]"
+              title={t('domainToggleTitle')}
+            >
+              <button
+                type="button"
+                onClick={() => switchDomainGranularity('etld1')}
+                class={`rounded-[4px] px-[6px] py-[2px] text-[10px] font-medium whitespace-nowrap transition-colors ${
+                  domainGranularity === 'etld1'
+                    ? 'bg-[var(--et-card-bg)] text-[var(--et-text)] shadow-sm'
+                    : 'text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
+                }`}
+              >
+                {t('domainToggleRoot')}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchDomainGranularity('subdomain')}
+                class={`rounded-[4px] px-[6px] py-[2px] text-[10px] font-medium whitespace-nowrap transition-colors ${
+                  domainGranularity !== 'etld1'
+                    ? 'bg-[var(--et-card-bg)] text-[var(--et-text)] shadow-sm'
+                    : 'text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
+                }`}
+              >
+                {t('domainToggleSub')}
+              </button>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => void runGroupByDomain()}
             title={t('actionAutoGroupDomains')}
-            class="flex items-center gap-[4px] rounded-[6px] bg-[var(--et-surface-subtle)] px-[7px] py-[3px] text-[11px] font-medium text-[var(--et-accent)] hover:bg-[var(--et-accent-fill)]"
+            class="flex items-center gap-[4px] rounded-[6px] bg-[var(--et-surface-subtle)] px-[7px] py-[3px] text-[11px] font-medium whitespace-nowrap text-[var(--et-accent)] hover:bg-[var(--et-accent-fill)]"
           >
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <rect x="2" y="2.5" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4" />

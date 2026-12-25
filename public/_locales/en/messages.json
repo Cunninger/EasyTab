@@ -233,7 +233,7 @@
     "message": "Domain matching granularity"
   },
   "optDomainGranularityDesc": {
-    "message": "Root domain merges subdomains (e.g. docs.github.com into github.com)."
+    "message": "Root merges subdomains; Subdomain groups docs.github.com and api.github.com separately (ignoring www)."
   },
   "optGranularityEtld1": {
     "message": "Root domain (eTLD+1)"
@@ -375,5 +375,17 @@
   },
   "actionCycleLayout": {
     "message": "Switch layout"
+  },
+  "optSegSubdomain": {
+    "message": "Subdomain"
+  },
+  "domainToggleRoot": {
+    "message": "Root"
+  },
+  "domainToggleSub": {
+    "message": "Sub"
+  },
+  "domainToggleTitle": {
+    "message": "Switch domain grouping level"
   }
 }

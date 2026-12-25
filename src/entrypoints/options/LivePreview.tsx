@@ -39,7 +39,8 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
   const layout = settings.groupLayout;
 
   const demoSections: DemoSection[] =
-    settings.defaultViewMode === 'domain' && settings.domainGranularity === 'hostname'
+    settings.defaultViewMode === 'domain' &&
+    (settings.domainGranularity === 'subdomain' || settings.domainGranularity === 'hostname')
       ? [
           {
             id: 'gh',

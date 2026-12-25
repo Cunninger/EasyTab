@@ -233,7 +233,7 @@
     "message": "域名匹配粒度"
   },
   "optDomainGranularityDesc": {
-    "message": "主域名模式会将 docs.github.com 与 github.com 合并到同一组。"
+    "message": "主域名合并子域名；二级域名将 docs.github.com、api.github.com 各自独立成组并自动忽略 www。"
   },
   "optGranularityEtld1": {
     "message": "主域名（eTLD+1）"
@@ -375,5 +375,17 @@
   },
   "actionCycleLayout": {
     "message": "切换布局样式"
+  },
+  "optSegSubdomain": {
+    "message": "二级域名"
+  },
+  "domainToggleRoot": {
+    "message": "主域名"
+  },
+  "domainToggleSub": {
+    "message": "二级"
+  },
+  "domainToggleTitle": {
+    "message": "切换主域名 / 二级域名分组"
   }
 }

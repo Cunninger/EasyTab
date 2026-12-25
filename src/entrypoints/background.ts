@@ -13,6 +13,7 @@ import { isRestrictedUrl } from '../core/restricted';
 import type {
   ContentMessage,
   DomainAutoGroupResult,
+  DomainGranularity,
   EasyTabSettings,
   RuntimeMessage,
   RuntimeResponse,
@@ -326,6 +327,7 @@ async function handleToggleCommand(): Promise<void> {
 async function executeGroupByDomain(
   targetWindowId?: number,
   targetDomainKey?: string,
+  granularityOverride?: DomainGranularity,
 ): Promise<DomainAutoGroupResult> {
   const snapshot = await buildSnapshot(targetWindowId);
   const effectiveWindowId =
@@ -335,7 +337,7 @@ async function executeGroupByDomain(
       : undefined);
 
   const plans = planDomainAutoGroup(snapshot.tabs, snapshot.groups, {
-    granularity: snapshot.settings.domainGranularity,
+    granularity: granularityOverride ?? snapshot.settings.domainGranularity,
     minTabsToGroup: snapshot.settings.minTabsToGroup,
     skipGrouped: snapshot.settings.skipGrouped,
     skipPinned: snapshot.settings.skipPinned,
@@ -398,7 +400,11 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     }
 
     case 'GROUP_BY_DOMAIN': {
-      const result = await executeGroupByDomain(message.targetWindowId, message.targetDomainKey);
+      const result = await executeGroupByDomain(
+        message.targetWindowId,
+        message.targetDomainKey,
+        message.granularity,
+      );
       const snapshot = await buildSnapshot(message.targetWindowId);
       return { ...result, snapshot };
     }

@@ -2,7 +2,7 @@ export type PresentationMode = 'overlay' | 'popup';
 export type TriggerMode = 'toggle' | 'hold-release';
 export type ViewMode = 'tabGroups' | 'window' | 'domain' | 'mru';
 export type TabScope = 'allWindows' | 'currentWindow';
-export type DomainGranularity = 'etld1' | 'hostname';
+export type DomainGranularity = 'etld1' | 'subdomain' | 'hostname';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type DensityMode = 'compact' | 'comfortable';
 export type GroupLayoutMode = 'cards' | 'sidebar' | 'grid' | 'pills';
@@ -118,6 +118,7 @@ export type RuntimeMessage =
       type: 'GROUP_BY_DOMAIN';
       targetWindowId?: number;
       targetDomainKey?: string;
+      granularity?: DomainGranularity;
     }
   | { type: 'MOVE_TAB_TO_GROUP'; tabId: number; groupId: number | null }
   | {

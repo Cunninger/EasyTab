@@ -26,6 +26,7 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ groupLayout: 'bogus' as unknown as 'cards' }).groupLayout).toBe(
       'cards',
     );
+    expect(mergeSettings({ domainGranularity: 'subdomain' }).domainGranularity).toBe('subdomain');
     expect(merged.domainGranularity).toBe('hostname');
     expect(merged.minTabsToGroup).toBe(4);
     expect(merged.skipGrouped).toBe(false);

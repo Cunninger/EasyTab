@@ -38,7 +38,7 @@ const VALID_TRIGGER: readonly TriggerMode[] = ['toggle', 'hold-release'];
 const VALID_VIEW: readonly ViewMode[] = ['tabGroups', 'window', 'domain', 'mru'];
 const VALID_GROUP_LAYOUT: readonly GroupLayoutMode[] = ['cards', 'sidebar', 'grid', 'pills'];
 const VALID_SCOPE: readonly TabScope[] = ['allWindows', 'currentWindow'];
-const VALID_GRANULARITY: readonly DomainGranularity[] = ['etld1', 'hostname'];
+const VALID_GRANULARITY: readonly DomainGranularity[] = ['etld1', 'subdomain', 'hostname'];
 const VALID_THEME: readonly ThemeMode[] = ['system', 'light', 'dark'];
 const VALID_DENSITY: readonly DensityMode[] = ['compact', 'comfortable'];
 
