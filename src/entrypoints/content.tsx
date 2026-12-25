@@ -20,9 +20,9 @@ function findScrollContainer(
   const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
   for (const node of path) {
     if (node === boundary) break;
-    if (node instanceof HTMLElement) {
+    if (node instanceof Element) {
       if (node.classList.contains('et-scroll') || node.classList.contains('et-scroll-x')) {
-        return node;
+        return node as HTMLElement;
       }
     }
   }
@@ -67,11 +67,9 @@ export default defineContentScript({
             position: 'fixed',
             inset: '0',
             display: 'flex',
-            alignItems: 'flex-start',
+            alignItems: 'center',
             justifyContent: 'center',
-            paddingTop: '11vh',
-            paddingLeft: '16px',
-            paddingRight: '16px',
+            padding: '24px 16px',
             backgroundColor: 'rgba(0, 0, 0, 0.14)',
             pointerEvents: 'auto',
             overscrollBehavior: 'contain',

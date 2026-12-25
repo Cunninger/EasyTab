@@ -508,8 +508,12 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const multiWindow = (snapshot?.windows.length ?? 0) > 1;
   const isHoldReleaseActive = hostMode === 'overlay' && settings.triggerMode === 'hold-release';
 
-  const overlayMaxHeight =
-    settings.panelSize === 'compact' ? '70vh' : settings.panelSize === 'wide' ? '88vh' : '80vh';
+  const overlayHeight =
+    settings.panelSize === 'compact'
+      ? 'min(520px, calc(100vh - 56px))'
+      : settings.panelSize === 'wide'
+        ? 'min(760px, calc(100vh - 48px))'
+        : 'min(640px, calc(100vh - 56px))';
   const overlayWidth = computeOverlayWidth(isGroupedView, groupLayout, settings.panelSize);
   const sidebarWidthPx =
     hostMode === 'popup' ? Math.min(settings.sidebarWidth, 190) : settings.sidebarWidth;
@@ -617,7 +621,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
   const renderMruRows = () => (
     <div
-      class="et-scroll min-h-0 flex-1 overflow-y-auto px-[9px] py-[7px]"
+      class="et-scroll h-full min-h-0 flex-1 overflow-y-auto px-[9px] py-[7px]"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--et-row-gap)' }}
     >
       {filteredTabs.map((tab) => {
@@ -675,8 +679,9 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         hostMode === 'overlay'
           ? {
               width: overlayWidth,
+              height: overlayHeight,
               maxWidth: '94vw',
-              maxHeight: overlayMaxHeight,
+              maxHeight: 'calc(100vh - 48px)',
             }
           : undefined
       }
@@ -688,14 +693,14 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     >
       {/* Fallback notice on restricted pages */}
       {hostMode !== 'overlay' && snapshot?.isRestrictedFallback && (
-        <div class="border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[14px] py-[5px] text-[11px] text-[var(--et-text-muted)]">
+        <div class="shrink-0 border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[14px] py-[5px] text-[11px] text-[var(--et-text-muted)]">
           {t('fallbackNotice')}
         </div>
       )}
 
       {/* Search bar (optional via settings) */}
       {settings.showSearchBar && (
-        <div class="flex items-center gap-[10px] border-b border-[var(--et-divider)] px-[14px] py-[11px]">
+        <div class="shrink-0 flex items-center gap-[10px] border-b border-[var(--et-divider)] px-[14px] py-[11px]">
           <svg
             width="16"
             height="16"
@@ -741,7 +746,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       )}
 
       {/* View switcher, layout switcher & domain auto-group bar */}
-      <div class="flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[7px]">
+      <div class="shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[7px]">
         <div class="flex items-center gap-[2px] rounded-[8px] bg-[var(--et-surface-subtle)] p-[2.5px]">
           {VIEW_MODES.map((mode) => (
             <button
@@ -894,7 +899,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
       {/* Scheme D: Top horizontal pill directory */}
       {isGroupedView && groupLayout === 'pills' && sections.length > 0 && (
-        <div class="et-scroll-x flex items-center gap-[6px] overflow-x-auto border-b border-[var(--et-divider)] px-[12px] py-[7px]">
+        <div class="shrink-0 et-scroll-x flex items-center gap-[6px] overflow-x-auto border-b border-[var(--et-divider)] px-[12px] py-[7px]">
           <button
             type="button"
             onClick={() => setSelectedSectionId(null)}
@@ -956,7 +961,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         <div class="flex min-h-0 flex-1 overflow-hidden">
           <aside
             style={{ width: `${sidebarWidthPx}px` }}
-            class="et-scroll shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
+            class="et-scroll h-full min-h-0 shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
           >
             <button
               type="button"
@@ -1020,7 +1025,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
 
           <div
             role="listbox"
-            class="et-scroll min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+            class="et-scroll h-full min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
           >
             {displayedSections.map((section) => renderSectionCard(section, 'left'))}
           </div>
@@ -1029,7 +1034,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         /* Scheme C: Multi-column bento group card wall */
         <div
           role="listbox"
-          class="et-scroll min-h-0 flex-1 overflow-y-auto p-[12px]"
+          class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[12px]"
           style={{
             display: 'grid',
             gridTemplateColumns: useGridCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
@@ -1043,14 +1048,14 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         /* Scheme A & D: Vertical independent color-bar group cards */
         <div
           role="listbox"
-          class="et-scroll min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
+          class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
         >
           {displayedSections.map((section) => renderSectionCard(section, 'left'))}
         </div>
       )}
 
       {/* Footer keyboard hints */}
-      <div class="flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[13px] py-[7px] text-[10px] text-[var(--et-text-faint)]">
+      <div class="shrink-0 flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[13px] py-[7px] text-[10px] text-[var(--et-text-faint)]">
         <div class="flex items-center gap-[12px]">
           <span class="inline-flex items-center gap-[4px]">
             <kbd class="et-kbd">↑↓</kbd>
