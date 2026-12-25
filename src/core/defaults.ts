@@ -2,6 +2,7 @@ import type {
   DensityMode,
   DomainGranularity,
   EasyTabSettings,
+  GroupLayoutMode,
   PresentationMode,
   TabScope,
   ThemeMode,
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   presentationMode: 'overlay',
   triggerMode: 'toggle',
   defaultViewMode: 'mru',
+  groupLayout: 'cards',
   tabScope: 'allWindows',
   domainGranularity: 'etld1',
   minTabsToGroup: 2,
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
 const VALID_PRESENTATION: readonly PresentationMode[] = ['overlay', 'popup'];
 const VALID_TRIGGER: readonly TriggerMode[] = ['toggle', 'hold-release'];
 const VALID_VIEW: readonly ViewMode[] = ['tabGroups', 'window', 'domain', 'mru'];
+const VALID_GROUP_LAYOUT: readonly GroupLayoutMode[] = ['cards', 'sidebar', 'grid', 'pills'];
 const VALID_SCOPE: readonly TabScope[] = ['allWindows', 'currentWindow'];
 const VALID_GRANULARITY: readonly DomainGranularity[] = ['etld1', 'hostname'];
 const VALID_THEME: readonly ThemeMode[] = ['system', 'light', 'dark'];
@@ -72,6 +75,11 @@ export function mergeSettings(
       input.defaultViewMode,
       VALID_VIEW,
       DEFAULT_SETTINGS.defaultViewMode,
+    ),
+    groupLayout: pickEnum(
+      input.groupLayout,
+      VALID_GROUP_LAYOUT,
+      DEFAULT_SETTINGS.groupLayout,
     ),
     tabScope: pickEnum(input.tabScope, VALID_SCOPE, DEFAULT_SETTINGS.tabScope),
     domainGranularity: pickEnum(

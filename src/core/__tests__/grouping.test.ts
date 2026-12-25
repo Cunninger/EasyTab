@@ -67,6 +67,25 @@ describe('buildGroupedSections', () => {
     expect(sections[0]!.count).toBe(2);
     expect(sections[2]!.kind).toBe('internal');
   });
+
+  it('de-collides colors of adjacent non-internal domain sections', () => {
+    const manyDomains: TabItem[] = [
+      'alpha.com',
+      'beta.com',
+      'gamma.com',
+      'delta.com',
+      'epsilon.com',
+      'zeta.com',
+      'eta.com',
+      'theta.com',
+      'iota.com',
+    ].map((host, i) => makeTab({ id: i + 1, url: `https://${host}/` }));
+
+    const sections = buildGroupedSections(manyDomains, [], windows, 'domain', 'etld1', labels);
+    for (let i = 1; i < sections.length; i += 1) {
+      expect(sections[i]!.color).not.toBe(sections[i - 1]!.color);
+    }
+  });
 });
 
 describe('planDomainAutoGroup', () => {

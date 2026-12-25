@@ -8,30 +8,53 @@ import { formatAltShortcut } from '../../core/shortcut';
 import type {
   ChromeGroupColor,
   DomainAutoGroupResult,
+  GroupLayoutMode,
   HostMode,
   SwitcherSnapshot,
   TabGroupInfo,
   TabItem,
+  TabSection,
   ViewMode,
 } from '../../core/types';
 import { sendRuntimeMessage } from '../api';
 import { useKeyboardNav } from '../hooks/useKeyboardNav';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
-import { GroupHeader } from './GroupHeader';
+import { GroupHeader, isValidFaviconUrl } from './GroupHeader';
 import { GroupMenu } from './GroupMenu';
 import { TabRow } from './TabRow';
 
 const VIEW_MODES: readonly ViewMode[] = ['mru', 'tabGroups', 'window', 'domain'];
+const LAYOUT_MODES: readonly GroupLayoutMode[] = ['cards', 'sidebar', 'grid', 'pills'];
+
+function sectionFavicon(section: TabSection): string | undefined {
+  if (section.kind !== 'domain') return undefined;
+  return section.tabs.find((item) => isValidFaviconUrl(item.favIconUrl))?.favIconUrl;
+}
+
+function layoutLabel(mode: GroupLayoutMode): string {
+  switch (mode) {
+    case 'cards':
+      return t('optLayoutCards');
+    case 'sidebar':
+      return t('optLayoutSidebar');
+    case 'grid':
+      return t('optLayoutGrid');
+    case 'pills':
+      return t('optLayoutPills');
+  }
+}
 
 interface SwitcherAppProps {
   hostMode: HostMode;
-  stepSignal?: number; // Incremented by overlay when user presses shortcut while already open
+  stepSignal?: number;
   onRequestClose: () => void;
 }
 
 export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: SwitcherAppProps) {
   const [snapshot, setSnapshot] = useState<SwitcherSnapshot | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(DEFAULT_SETTINGS.defaultViewMode);
+  const [groupLayout, setGroupLayout] = useState<GroupLayoutMode>(DEFAULT_SETTINGS.groupLayout);
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -57,7 +80,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, 2200);
+    }, 2000);
   }, []);
 
   const loadSnapshot = useCallback(async () => {
@@ -66,6 +89,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       setSnapshot(next);
       if (!viewInitialized) {
         setViewMode(next.settings.defaultViewMode);
+        setGroupLayout(next.settings.groupLayout);
         setViewInitialized(true);
       }
       return next;
@@ -79,7 +103,10 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   useEffect(() => {
     void loadSnapshot();
     const timer = window.setTimeout(() => {
-      if (settings.showSearchBar && !(hostMode === 'overlay' && settings.triggerMode === 'hold-release')) {
+      if (
+        settings.showSearchBar &&
+        !(hostMode === 'overlay' && settings.triggerMode === 'hold-release')
+      ) {
         searchInputRef.current?.focus();
       } else {
         rootRef.current?.focus();
@@ -93,28 +120,31 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     };
   }, []);
 
-  // Build map for quick group lookups
+  // Reset section filter when switching views
+  useEffect(() => {
+    setSelectedSectionId(null);
+  }, [viewMode]);
+
   const groupsById = useMemo(() => {
     const map = new Map<number, TabGroupInfo>();
     snapshot?.groups.forEach((g) => map.set(g.id, g));
     return map;
   }, [snapshot?.groups]);
 
-  // Filtered tabs
   const filteredTabs = useMemo(() => {
     if (!snapshot) return [];
     return filterAndRankTabs(snapshot.tabs, groupsById, query);
   }, [snapshot, groupsById, query]);
 
-  // Grouped sections
+  const isGroupedView = viewMode !== 'mru';
+
   const sections = useMemo(() => {
     if (!snapshot) return [];
-    const effectiveView: ViewMode = query.trim() && viewMode === 'mru' ? 'mru' : viewMode;
     return buildGroupedSections(
       filteredTabs,
       snapshot.groups,
       snapshot.windows,
-      effectiveView,
+      viewMode,
       snapshot.settings.domainGranularity,
       {
         ungrouped: t('groupUngrouped'),
@@ -123,35 +153,50 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         windowTitle: (index) => t('groupWindowTitle', String(index)),
       },
     );
-  }, [snapshot, filteredTabs, viewMode, query]);
+  }, [snapshot, filteredTabs, viewMode]);
 
-  // Visible flattened tabs (respecting collapsed sections unless actively searching)
+  // Ensure selectedSectionId stays valid
+  useEffect(() => {
+    if (selectedSectionId && !sections.some((s) => s.id === selectedSectionId)) {
+      setSelectedSectionId(null);
+    }
+  }, [sections, selectedSectionId]);
+
+  const isSearching = query.trim().length > 0;
+  const usesSectionFilter =
+    isGroupedView && (groupLayout === 'sidebar' || groupLayout === 'pills') && !isSearching;
+
+  const displayedSections = useMemo(() => {
+    if (usesSectionFilter && selectedSectionId) {
+      return sections.filter((s) => s.id === selectedSectionId);
+    }
+    return sections;
+  }, [sections, usesSectionFilter, selectedSectionId]);
+
   const visibleTabs = useMemo(() => {
-    const isSearching = query.trim().length > 0;
     const out: TabItem[] = [];
-    for (const section of sections) {
+    for (const section of displayedSections) {
       const isCollapsed = !isSearching && Boolean(collapsedSections[section.id]);
       if (!isCollapsed) {
         out.push(...section.tabs);
       }
     }
     return out;
-  }, [sections, collapsedSections, query]);
+  }, [displayedSections, collapsedSections, isSearching]);
 
   // Initialize selection to previous MRU tab when snapshot first arrives
   const initialSelectedRef = useRef(false);
   useEffect(() => {
     if (!snapshot || initialSelectedRef.current || visibleTabs.length === 0) return;
     initialSelectedRef.current = true;
-    const idx =
-      query.trim().length > 0
-        ? 0
-        : getInitialSelectionIndex(
-            visibleTabs.map((item) => item.id),
-            snapshot.activeTabId,
-          );
+    const idx = isSearching
+      ? 0
+      : getInitialSelectionIndex(
+          visibleTabs.map((item) => item.id),
+          snapshot.activeTabId,
+        );
     setSelectedIndex(Math.max(0, idx));
-  }, [snapshot, visibleTabs, query]);
+  }, [snapshot, visibleTabs, isSearching]);
 
   // Keep selectedIndex within bounds
   useEffect(() => {
@@ -159,7 +204,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       setSelectedIndex(-1);
       return;
     }
-    if (query.trim().length > 0) {
+    if (isSearching) {
       setSelectedIndex(0);
       return;
     }
@@ -168,7 +213,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       if (prev >= visibleTabs.length) return visibleTabs.length - 1;
       return prev;
     });
-  }, [visibleTabs.length, query]);
+  }, [visibleTabs.length, isSearching]);
 
   // Step forward when parent overlay increments stepSignal
   useEffect(() => {
@@ -179,7 +224,6 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     }
   }, [stepSignal, visibleTabs.length]);
 
-  // Scroll selected row into view
   useEffect(() => {
     if (selectedIndex < 0) return;
     const el = rowRefs.current[selectedIndex];
@@ -369,6 +413,17 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
     });
   }, []);
 
+  const cycleLayout = useCallback(() => {
+    const idx = LAYOUT_MODES.indexOf(groupLayout);
+    const next = LAYOUT_MODES[(idx + 1) % LAYOUT_MODES.length] ?? 'cards';
+    setGroupLayout(next);
+    showToast(layoutLabel(next));
+    void sendRuntimeMessage({
+      type: 'SAVE_SETTINGS',
+      patch: { groupLayout: next },
+    }).catch(() => {});
+  }, [groupLayout, showToast]);
+
   useKeyboardNav({
     enabled: true,
     paused: groupMenuTab !== null,
@@ -419,9 +474,146 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const multiWindow = (snapshot?.windows.length ?? 0) > 1;
   const isHoldReleaseActive = hostMode === 'overlay' && settings.triggerMode === 'hold-release';
 
+  const overlayWidthClass =
+    !isGroupedView
+      ? 'w-[560px]'
+      : groupLayout === 'grid'
+        ? 'w-[840px]'
+        : groupLayout === 'sidebar'
+          ? 'w-[740px]'
+          : 'w-[580px]';
+
   // Reset row refs before rendering
   rowRefs.current = [];
   let runningFlatIndex = 0;
+
+  const renderSectionCard = (section: TabSection, barPosition: 'left' | 'top') => {
+    const isCollapsed = !isSearching && Boolean(collapsedSections[section.id]);
+    const fav = sectionFavicon(section);
+
+    return (
+      <div
+        key={section.id}
+        data-grp-accent={section.color ?? 'grey'}
+        data-bar={barPosition}
+        class="et-group-card flex flex-col"
+      >
+        <GroupHeader
+          section={section}
+          collapsed={isCollapsed}
+          faviconUrl={fav}
+          onToggleCollapse={() => toggleSectionCollapse(section.id, section.nativeGroupId)}
+          onGroupDomain={
+            section.kind === 'domain' && section.domainKey
+              ? () => void runGroupByDomain(section.domainKey)
+              : undefined
+          }
+          onCloseSectionTabs={
+            section.kind === 'nativeGroup' && section.nativeGroupId !== undefined
+              ? () => void closeNativeGroup(section.nativeGroupId!)
+              : section.kind === 'domain'
+                ? () =>
+                    void closeTabs(
+                      section.tabs.map((item) => item.id),
+                      true,
+                    )
+                : undefined
+          }
+        />
+
+        {!isCollapsed && (
+          <div class="flex flex-col p-[4px]" style={{ gap: 'var(--et-row-gap)' }}>
+            {section.tabs.map((tab) => {
+              const flatIndex = runningFlatIndex;
+              runningFlatIndex += 1;
+              const isSelected = flatIndex === selectedIndex;
+              const quickNumber = flatIndex < 9 ? flatIndex + 1 : undefined;
+              const groupInfo = tab.groupId !== -1 ? groupsById.get(tab.groupId) : undefined;
+              const isRedundantDomainPill =
+                viewMode === 'domain' &&
+                Boolean(
+                  groupInfo &&
+                    section.domainKey &&
+                    groupInfo.title.trim().toLowerCase() === section.domainKey.toLowerCase(),
+                );
+
+              return (
+                <TabRow
+                  key={tab.id}
+                  tab={tab}
+                  groupInfo={groupInfo}
+                  selected={isSelected}
+                  quickNumber={quickNumber}
+                  showWindowBadge={settings.showWindowBadge}
+                  showGroupBadge={settings.showGroupBadge}
+                  showQuickNumbers={settings.showQuickNumbers}
+                  multiWindow={multiWindow}
+                  hideGroupPill={viewMode === 'tabGroups' || isRedundantDomainPill}
+                  settings={settings}
+                  onSelect={() => setSelectedIndex(flatIndex)}
+                  onActivate={() => void activateTab(tab)}
+                  onClose={() => void closeTabs([tab.id])}
+                  onToggleMute={() => void toggleMute(tab)}
+                  onTogglePin={() => void togglePin(tab)}
+                  onOpenGroupMenu={() => setGroupMenuTab(tab)}
+                  rowRef={(el) => {
+                    rowRefs.current[flatIndex] = el;
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderMruRows = () => (
+    <div
+      class="et-scroll flex-1 overflow-y-auto px-[8px] py-[6px]"
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--et-row-gap)' }}
+    >
+      {filteredTabs.map((tab) => {
+        const flatIndex = runningFlatIndex;
+        runningFlatIndex += 1;
+        const isSelected = flatIndex === selectedIndex;
+        const quickNumber = flatIndex < 9 ? flatIndex + 1 : undefined;
+        const groupInfo = tab.groupId !== -1 ? groupsById.get(tab.groupId) : undefined;
+
+        return (
+          <TabRow
+            key={tab.id}
+            tab={tab}
+            groupInfo={groupInfo}
+            selected={isSelected}
+            quickNumber={quickNumber}
+            showWindowBadge={settings.showWindowBadge}
+            showGroupBadge={settings.showGroupBadge}
+            showQuickNumbers={settings.showQuickNumbers}
+            multiWindow={multiWindow}
+            settings={settings}
+            onSelect={() => setSelectedIndex(flatIndex)}
+            onActivate={() => void activateTab(tab)}
+            onClose={() => void closeTabs([tab.id])}
+            onToggleMute={() => void toggleMute(tab)}
+            onTogglePin={() => void togglePin(tab)}
+            onOpenGroupMenu={() => setGroupMenuTab(tab)}
+            rowRef={(el) => {
+              rowRefs.current[flatIndex] = el;
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+
+  const emptyBlock = (
+    <div class="py-[32px] text-center text-[12px] text-[var(--et-text-faint)]">
+      {isSearching ? t('emptyNoMatches') : t('emptyNoTabs')}
+    </div>
+  );
+
+  const useGridCols = hostMode !== 'popup' && groupLayout === 'grid';
 
   return (
     <div
@@ -429,9 +621,9 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       tabIndex={-1}
       data-theme={resolvedTheme}
       data-density={settings.density}
-      class={`et-root relative flex flex-col outline-none ${
+      class={`et-root relative flex flex-col outline-none transition-[width] duration-150 ${
         hostMode === 'overlay'
-          ? 'w-[560px] max-w-[92vw] max-h-[76vh] rounded-[14px] et-glass'
+          ? `${overlayWidthClass} max-w-[92vw] max-h-[78vh] rounded-[14px] et-glass`
           : 'h-screen w-full bg-[var(--et-panel-bg)]'
       }`}
     >
@@ -454,7 +646,12 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             aria-hidden="true"
           >
             <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5" />
-            <path d="M10.7 10.7L13.7 13.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            <path
+              d="M10.7 10.7L13.7 13.7"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
           </svg>
           <input
             ref={searchInputRef}
@@ -482,7 +679,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         </div>
       )}
 
-      {/* View switcher & quick domain auto-group bar */}
+      {/* View switcher, layout switcher & domain auto-group bar */}
       <div class="flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[10px] py-[6px]">
         <div class="flex items-center gap-[2px] rounded-[7px] bg-[var(--et-surface-subtle)] p-[2px]">
           {VIEW_MODES.map((mode) => (
@@ -517,6 +714,43 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             <span>{t('actionAutoGroupDomains')}</span>
           </button>
 
+          {isGroupedView && (
+            <button
+              type="button"
+              onClick={cycleLayout}
+              title={`${t('actionCycleLayout')}: ${layoutLabel(groupLayout)}`}
+              aria-label={t('actionCycleLayout')}
+              class="flex h-[24px] items-center gap-[4px] rounded-[6px] bg-[var(--et-surface-subtle)] px-[6px] text-[11px] font-medium text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]"
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                {groupLayout === 'sidebar' ? (
+                  <>
+                    <rect x="2" y="2.5" width="4" height="11" rx="1" stroke="currentColor" stroke-width="1.35" />
+                    <rect x="7.5" y="2.5" width="6.5" height="11" rx="1" stroke="currentColor" stroke-width="1.35" />
+                  </>
+                ) : groupLayout === 'grid' ? (
+                  <>
+                    <rect x="2" y="2.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.35" />
+                    <rect x="9" y="2.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.35" />
+                    <rect x="2" y="9" width="5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.35" />
+                    <rect x="9" y="9" width="5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.35" />
+                  </>
+                ) : groupLayout === 'pills' ? (
+                  <>
+                    <rect x="2" y="2.5" width="4.5" height="2.5" rx="1.25" fill="currentColor" />
+                    <rect x="7.5" y="2.5" width="4.5" height="2.5" rx="1.25" stroke="currentColor" stroke-width="1.1" />
+                    <rect x="2" y="6.8" width="12" height="6.7" rx="1.2" stroke="currentColor" stroke-width="1.35" />
+                  </>
+                ) : (
+                  <>
+                    <rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.35" />
+                    <rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.35" />
+                  </>
+                )}
+              </svg>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -541,89 +775,157 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         </div>
       </div>
 
-      {/* Tab list */}
-      <div
-        role="listbox"
-        class="et-scroll flex-1 overflow-y-auto px-[8px] py-[6px]"
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--et-row-gap)' }}
-      >
-        {snapshot && visibleTabs.length === 0 && (
-          <div class="py-[32px] text-center text-[12px] text-[var(--et-text-faint)]">
-            {query.trim() ? t('emptyNoMatches') : t('emptyNoTabs')}
+      {/* Scheme D: Top horizontal pill directory */}
+      {isGroupedView && groupLayout === 'pills' && sections.length > 0 && (
+        <div class="et-scroll-x flex items-center gap-[5px] overflow-x-auto border-b border-[var(--et-divider)] px-[10px] py-[6px]">
+          <button
+            type="button"
+            onClick={() => setSelectedSectionId(null)}
+            class={`inline-flex shrink-0 items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[11px] font-medium transition-colors ${
+              selectedSectionId === null
+                ? 'border-[var(--et-accent)] bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
+                : 'border-[var(--et-card-border)] bg-[var(--et-card-bg)] text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
+            }`}
+          >
+            <span>{t('groupAll')}</span>
+            <span class="tabular-nums opacity-75">{filteredTabs.length}</span>
+          </button>
+
+          {sections.map((section) => {
+            const active = selectedSectionId === section.id;
+            const fav = sectionFavicon(section);
+            return (
+              <button
+                key={section.id}
+                type="button"
+                data-grp-accent={section.color ?? 'grey'}
+                onClick={() => setSelectedSectionId(active ? null : section.id)}
+                class={`inline-flex shrink-0 items-center gap-[5px] rounded-full border px-[9px] py-[3px] text-[11px] font-medium transition-colors ${
+                  active
+                    ? 'border-[var(--et-grp-accent)] bg-[var(--et-accent-fill)] text-[var(--et-text)]'
+                    : 'border-[var(--et-card-border)] bg-[var(--et-card-bg)] text-[var(--et-text-muted)] hover:text-[var(--et-text)]'
+                }`}
+              >
+                {fav ? (
+                  <img
+                    src={fav}
+                    alt=""
+                    width={12}
+                    height={12}
+                    class="h-[12px] w-[12px] shrink-0 rounded-[2px] object-contain"
+                  />
+                ) : (
+                  <span
+                    data-color={section.color ?? 'grey'}
+                    class="et-grp-dot h-[7px] w-[7px] shrink-0 rounded-full"
+                  />
+                )}
+                <span class="max-w-[120px] truncate">{section.title}</span>
+                <span class="tabular-nums opacity-70">{section.count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Main list area */}
+      {!snapshot || visibleTabs.length === 0 ? (
+        <div class="flex-1 overflow-y-auto px-[10px] py-[8px]">{snapshot ? emptyBlock : null}</div>
+      ) : !isGroupedView ? (
+        renderMruRows()
+      ) : groupLayout === 'sidebar' ? (
+        /* Scheme B: Left group directory + right tab list */
+        <div class="flex min-h-0 flex-1 overflow-hidden">
+          <aside class="et-scroll w-[184px] shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[6px] space-y-[3px]">
+            <button
+              type="button"
+              onClick={() => setSelectedSectionId(null)}
+              class={`flex h-[30px] w-full items-center justify-between gap-[6px] rounded-[7px] border px-[8px] text-[12px] font-medium transition-colors ${
+                selectedSectionId === null
+                  ? 'border-[var(--et-accent)] bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
+                  : 'border-transparent text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]'
+              }`}
+            >
+              <span class="truncate">{t('groupAll')}</span>
+              <span class="rounded-full bg-[var(--et-badge-bg)] px-[6px] py-[0px] text-[10px] font-semibold tabular-nums">
+                {filteredTabs.length}
+              </span>
+            </button>
+
+            {sections.map((section) => {
+              const active = selectedSectionId === section.id;
+              const fav = sectionFavicon(section);
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  data-grp-accent={section.color ?? 'grey'}
+                  onClick={() => setSelectedSectionId(section.id)}
+                  style={{
+                    borderLeftWidth: '3px',
+                    borderLeftColor: section.color ? 'var(--et-grp-accent)' : 'transparent',
+                  }}
+                  class={`flex h-[32px] w-full items-center justify-between gap-[6px] rounded-[7px] border px-[7px] text-left text-[12px] transition-colors ${
+                    active
+                      ? 'border-[var(--et-accent-ring)] bg-[var(--et-accent-fill)] font-semibold text-[var(--et-text)]'
+                      : 'border-transparent text-[var(--et-text-muted)] hover:bg-[var(--et-surface-hover)] hover:text-[var(--et-text)]'
+                  }`}
+                >
+                  <span class="flex min-w-0 flex-1 items-center gap-[6px]">
+                    {fav ? (
+                      <img
+                        src={fav}
+                        alt=""
+                        width={14}
+                        height={14}
+                        class="h-[14px] w-[14px] shrink-0 rounded-[3px] object-contain"
+                      />
+                    ) : (
+                      <span
+                        data-color={section.color ?? 'grey'}
+                        class="et-grp-dot h-[7px] w-[7px] shrink-0 rounded-full"
+                      />
+                    )}
+                    <span class="truncate">{section.title}</span>
+                  </span>
+                  <span class="shrink-0 rounded-full bg-[var(--et-badge-bg)] px-[5px] text-[10px] font-semibold tabular-nums text-[var(--et-text-faint)]">
+                    {section.count}
+                  </span>
+                </button>
+              );
+            })}
+          </aside>
+
+          <div
+            role="listbox"
+            class="et-scroll flex-1 min-w-0 overflow-y-auto p-[8px] flex flex-col gap-[8px]"
+          >
+            {displayedSections.map((section) => renderSectionCard(section, 'left'))}
           </div>
-        )}
-
-        {sections.map((section) => {
-          const isSearching = query.trim().length > 0;
-          const isCollapsed = !isSearching && Boolean(collapsedSections[section.id]);
-          const showHeader = section.kind !== 'mru';
-
-          return (
-            <div key={section.id} class="flex flex-col" style={{ gap: 'var(--et-row-gap)' }}>
-              {showHeader && (
-                <GroupHeader
-                  section={section}
-                  collapsed={isCollapsed}
-                  onToggleCollapse={() =>
-                    toggleSectionCollapse(section.id, section.nativeGroupId)
-                  }
-                  onGroupDomain={
-                    section.kind === 'domain' && section.domainKey
-                      ? () => void runGroupByDomain(section.domainKey)
-                      : undefined
-                  }
-                  onCloseSectionTabs={
-                    section.kind === 'nativeGroup' && section.nativeGroupId !== undefined
-                      ? () => void closeNativeGroup(section.nativeGroupId!)
-                      : section.kind === 'domain'
-                        ? () =>
-                            void closeTabs(
-                              section.tabs.map((item) => item.id),
-                              true,
-                            )
-                        : undefined
-                  }
-                />
-              )}
-
-              {!isCollapsed &&
-                section.tabs.map((tab) => {
-                  const flatIndex = runningFlatIndex;
-                  runningFlatIndex += 1;
-                  const isSelected = flatIndex === selectedIndex;
-                  const quickNumber = flatIndex < 9 ? flatIndex + 1 : undefined;
-                  const groupInfo =
-                    tab.groupId !== -1 ? groupsById.get(tab.groupId) : undefined;
-
-                  return (
-                    <TabRow
-                      key={tab.id}
-                      tab={tab}
-                      groupInfo={groupInfo}
-                      selected={isSelected}
-                      quickNumber={quickNumber}
-                      showWindowBadge={settings.showWindowBadge}
-                      showGroupBadge={settings.showGroupBadge}
-                      showQuickNumbers={settings.showQuickNumbers}
-                      multiWindow={multiWindow}
-                      hideGroupPill={viewMode === 'tabGroups'}
-                      settings={settings}
-                      onSelect={() => setSelectedIndex(flatIndex)}
-                      onActivate={() => void activateTab(tab)}
-                      onClose={() => void closeTabs([tab.id])}
-                      onToggleMute={() => void toggleMute(tab)}
-                      onTogglePin={() => void togglePin(tab)}
-                      onOpenGroupMenu={() => setGroupMenuTab(tab)}
-                      rowRef={(el) => {
-                        rowRefs.current[flatIndex] = el;
-                      }}
-                    />
-                  );
-                })}
-            </div>
-          );
-        })}
-      </div>
+        </div>
+      ) : groupLayout === 'grid' ? (
+        /* Scheme C: Multi-column bento group card wall */
+        <div
+          role="listbox"
+          class="et-scroll flex-1 overflow-y-auto p-[10px]"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: useGridCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+            gap: '10px',
+            alignItems: 'start',
+          }}
+        >
+          {displayedSections.map((section) => renderSectionCard(section, 'top'))}
+        </div>
+      ) : (
+        /* Scheme A & D: Vertical independent color-bar group cards */
+        <div
+          role="listbox"
+          class="et-scroll flex-1 overflow-y-auto p-[9px] flex flex-col gap-[9px]"
+        >
+          {displayedSections.map((section) => renderSectionCard(section, 'left'))}
+        </div>
+      )}
 
       {/* Footer keyboard hints */}
       <div class="flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[12px] py-[6px] text-[10px] text-[var(--et-text-faint)]">

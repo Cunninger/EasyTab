@@ -43,6 +43,10 @@
   --et-danger: #d93025;
   --et-danger-bg: rgba(217, 48, 37, 0.12);
   --et-scroll-thumb: rgba(0, 0, 0, 0.22);
+  --et-card-bg: rgba(255, 255, 255, 0.62);
+  --et-card-border: rgba(0, 0, 0, 0.085);
+  --et-card-header-bg: rgba(0, 0, 0, 0.032);
+  --et-sidebar-bg: rgba(0, 0, 0, 0.035);
 }
 
 /* Dark frosted glass */
@@ -69,6 +73,10 @@
   --et-danger: #ff6b61;
   --et-danger-bg: rgba(255, 107, 97, 0.16);
   --et-scroll-thumb: rgba(255, 255, 255, 0.24);
+  --et-card-bg: rgba(255, 255, 255, 0.055);
+  --et-card-border: rgba(255, 255, 255, 0.095);
+  --et-card-header-bg: rgba(255, 255, 255, 0.045);
+  --et-sidebar-bg: rgba(0, 0, 0, 0.22);
 }
 
 .et-root[data-density='compact'] {
@@ -140,4 +148,56 @@
 }
 .et-grp-dot[data-color='orange'] {
   background-color: #fa7b17;
+}
+
+/* Color accent mapping for group cards & pills */
+[data-grp-accent='grey'] {
+  --et-grp-accent: #80868b;
+}
+[data-grp-accent='blue'] {
+  --et-grp-accent: #2584ff;
+}
+[data-grp-accent='red'] {
+  --et-grp-accent: #d93025;
+}
+[data-grp-accent='yellow'] {
+  --et-grp-accent: #e3a008;
+}
+[data-grp-accent='green'] {
+  --et-grp-accent: #1e8e3e;
+}
+[data-grp-accent='pink'] {
+  --et-grp-accent: #e52592;
+}
+[data-grp-accent='purple'] {
+  --et-grp-accent: #9334e6;
+}
+[data-grp-accent='cyan'] {
+  --et-grp-accent: #12b5cb;
+}
+[data-grp-accent='orange'] {
+  --et-grp-accent: #fa7b17;
+}
+
+.et-group-card {
+  border-radius: 10px;
+  background: var(--et-card-bg);
+  border: 1px solid var(--et-card-border);
+  overflow: hidden;
+}
+
+.et-group-card[data-bar='left'] {
+  border-left: 3px solid var(--et-grp-accent, var(--et-accent));
+}
+
+.et-group-card[data-bar='top'] {
+  border-top: 3px solid var(--et-grp-accent, var(--et-accent));
+}
+
+.et-scroll-x {
+  scrollbar-width: none;
+}
+
+.et-scroll-x::-webkit-scrollbar {
+  display: none;
 }

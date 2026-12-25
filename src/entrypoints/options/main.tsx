@@ -6,6 +6,7 @@ import type {
   DensityMode,
   DomainGranularity,
   EasyTabSettings,
+  GroupLayoutMode,
   PresentationMode,
   TabScope,
   ThemeMode,
@@ -14,26 +15,76 @@ import type {
 } from '../../core/types';
 import { sendRuntimeMessage } from '../../ui/api';
 import { useResolvedTheme } from '../../ui/hooks/useResolvedTheme';
+import { LivePreview } from './LivePreview';
 import '../../ui/styles.css';
+import './options.css';
 
-function SettingRow({
-  label,
-  description,
-  children,
+type NavSection = 'general' | 'grouping' | 'appearance';
+
+function SegmentedControl<T extends string>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
 }: {
-  label: string;
-  description?: string;
-  children: preact.ComponentChildren;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (next: T) => void;
+  ariaLabel: string;
 }) {
   return (
-    <div class="flex items-center justify-between gap-[16px] py-[12px]">
-      <div class="min-w-0 flex-1">
-        <div class="text-[13px] font-medium text-[var(--et-text)]">{label}</div>
-        {description && (
-          <div class="mt-[2px] text-[12px] text-[var(--et-text-faint)]">{description}</div>
-        )}
-      </div>
-      <div class="shrink-0">{children}</div>
+    <div class="opt-seg" role="radiogroup" aria-label={ariaLabel}>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          role="radio"
+          aria-checked={value === opt.value}
+          data-active={value === opt.value ? 'true' : 'false'}
+          class="opt-seg-btn"
+          onClick={() => onChange(opt.value)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Stepper({
+  value,
+  min,
+  max,
+  onChange,
+  ariaLabel,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (next: number) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div class="opt-stepper" role="group" aria-label={ariaLabel}>
+      <button
+        type="button"
+        class="opt-stepper-btn"
+        disabled={value <= min}
+        onClick={() => onChange(Math.max(min, value - 1))}
+        aria-label="Decrease"
+      >
+        −
+      </button>
+      <span class="opt-stepper-val">{value}</span>
+      <button
+        type="button"
+        class="opt-stepper-btn"
+        disabled={value >= max}
+        onClick={() => onChange(Math.min(max, value + 1))}
+        aria-label="Increase"
+      >
+        +
+      </button>
     </div>
   );
 }
@@ -54,12 +105,12 @@ function Toggle({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      class={`relative inline-flex h-[22px] w-[38px] items-center rounded-full transition-colors ${
-        checked ? 'bg-[var(--et-accent)]' : 'bg-[var(--et-badge-bg)]'
+      class={`relative inline-flex h-[22px] w-[38px] items-center rounded-full border-0 transition-colors cursor-pointer ${
+        checked ? 'bg-[var(--opt-accent)]' : 'bg-[var(--opt-seg-bg)]'
       }`}
     >
       <span
-        class={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform ${
+        class={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform ${
           checked ? 'translate-x-[18px]' : 'translate-x-[2px]'
         }`}
       />
@@ -67,17 +118,69 @@ function Toggle({
   );
 }
 
+function SettingRow({
+  label,
+  description,
+  children,
+}: {
+  label: string;
+  description?: string;
+  children: preact.ComponentChildren;
+}) {
+  return (
+    <div class="opt-row">
+      <div class="opt-row-info">
+        <div class="opt-row-label">{label}</div>
+        {description && <div class="opt-row-desc">{description}</div>}
+      </div>
+      <div class="opt-row-control">{children}</div>
+    </div>
+  );
+}
+
+function KeycapShortcut({ shortcut }: { shortcut: string }) {
+  // Split Chrome macOS glyphs (e.g. "⌥Q") or "+"-separated tokens (e.g. "Alt+Q")
+  const tokens: string[] = [];
+  if (shortcut.includes('+')) {
+    tokens.push(...shortcut.split('+').map((p) => p.trim()).filter(Boolean));
+  } else {
+    for (const ch of shortcut) {
+      if (ch === '⌥' || ch === '⌃' || ch === '⌘' || ch === '⇧') {
+        tokens.push(ch);
+      } else {
+        const last = tokens[tokens.length - 1];
+        if (last && !['⌥', '⌃', '⌘', '⇧'].includes(last)) {
+          tokens[tokens.length - 1] = `${last}${ch}`;
+        } else {
+          tokens.push(ch);
+        }
+      }
+    }
+  }
+
+  return (
+    <div class="flex items-center gap-[4px]">
+      {tokens.map((token, idx) => (
+        <kbd key={`${token}-${idx}`} class="opt-keycap">
+          {token}
+        </kbd>
+      ))}
+    </div>
+  );
+}
+
 function OptionsApp() {
   const [settings, setSettings] = useState<EasyTabSettings>(DEFAULT_SETTINGS);
   const [shortcut, setShortcut] = useState<string>('');
   const [loaded, setLoaded] = useState(false);
+  const [activeNav, setActiveNav] = useState<NavSection>('general');
   const [toast, setToast] = useState<string | null>(null);
 
   const resolvedTheme = useResolvedTheme(settings.theme);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(null), 1800);
+    window.setTimeout(() => setToast(null), 1600);
   }, []);
 
   useEffect(() => {
@@ -116,265 +219,321 @@ function OptionsApp() {
     showToast(t('optResetToast'));
   }, [showToast]);
 
-  const selectClass =
-    'h-[32px] rounded-[7px] border border-[var(--et-divider)] bg-[var(--et-input-bg)] px-[10px] text-[12px] text-[var(--et-text)] outline-none focus:border-[var(--et-accent)]';
+  const navItems: Array<{ id: NavSection; label: string; icon: preact.JSX.Element }> = [
+    {
+      id: 'general',
+      label: t('optNavGeneral'),
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="3.5" width="12" height="9" rx="2" stroke="currentColor" stroke-width="1.4" />
+          <path d="M5 7h1M8 7h1M11 7h1M5.5 9.8h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </svg>
+      ),
+    },
+    {
+      id: 'grouping',
+      label: t('optNavGrouping'),
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="2.5" width="5" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+          <rect x="9" y="2.5" width="5" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+          <rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+        </svg>
+      ),
+    },
+    {
+      id: 'appearance',
+      label: t('optNavAppearance'),
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M8 2.5a5.5 5.5 0 010 11V2.5z" fill="currentColor" opacity="0.25" />
+        </svg>
+      ),
+    },
+  ];
+
+  const sectionHeading =
+    activeNav === 'general'
+      ? t('optionsSectionBehavior')
+      : activeNav === 'grouping'
+        ? t('optionsSectionGrouping')
+        : t('optionsSectionAppearance');
 
   return (
-    <div
-      data-theme={resolvedTheme}
-      data-density="compact"
-      style={{
-        minHeight: '100vh',
-        backgroundColor: resolvedTheme === 'dark' ? '#16181e' : '#f2f4f8',
-      }}
-      class="et-root px-[20px] py-[32px]"
-    >
-      <div class="mx-auto max-w-[680px] space-y-[18px]">
-        {/* Header */}
-        <div class="flex items-center justify-between gap-[12px]">
-          <div class="flex items-center gap-[12px]">
+    <div class="opt-shell" data-theme={resolvedTheme}>
+      {/* Left Sidebar */}
+      <aside class="opt-sidebar">
+        <div class="flex flex-col gap-[20px]">
+          <div class="flex items-center gap-[10px] px-[6px]">
             <img
               src="/icon/48.png"
               alt="EasyTab"
-              width={40}
-              height={40}
-              class="rounded-[10px] shadow-sm"
+              width={32}
+              height={32}
+              class="rounded-[8px]"
             />
-            <div>
-              <h1 class="m-0 text-[20px] font-semibold text-[var(--et-text)]">
-                {t('optionsTitle')}
-              </h1>
-              <p class="m-0 mt-[2px] text-[12px] text-[var(--et-text-muted)]">
-                {t('optionsSubtitle')}
-              </p>
+            <div class="min-w-0">
+              <div class="text-[14px] font-semibold text-[var(--opt-ink)] leading-tight">
+                EasyTab
+              </div>
+              <div class="text-[11px] text-[var(--opt-faint)] leading-tight mt-[2px]">
+                v0.1.0
+              </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleReset()}
-            class="h-[32px] rounded-[7px] border border-[var(--et-divider)] bg-[var(--et-input-bg)] px-[12px] text-[12px] font-medium text-[var(--et-text-muted)] hover:text-[var(--et-danger)]"
-          >
+          <nav class="opt-nav-list flex flex-col gap-[2px]" aria-label={t('optionsTitle')}>
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                class="opt-nav-btn"
+                data-active={activeNav === item.id ? 'true' : 'false'}
+                onClick={() => setActiveNav(item.id)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div class="opt-sidebar-footer flex flex-col gap-[8px] pt-[12px] border-t border-[var(--opt-border)]">
+          <span class="px-[8px] text-[11px] text-[var(--opt-faint)]">
+            {t('optResetDoneHint')}
+          </span>
+          <button type="button" class="opt-btn-quiet text-left" onClick={() => void handleReset()}>
             {t('optResetDefaults')}
           </button>
         </div>
+      </aside>
 
-        {/* Shortcut Section */}
-        <section class="et-glass rounded-[12px] px-[18px] py-[6px]">
-          <h2 class="m-0 pt-[10px] pb-[4px] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--et-text-faint)]">
-            {t('optionsSectionShortcut')}
-          </h2>
-          <SettingRow label={t('optCurrentShortcut')} description={t('optShortcutHint')}>
-            <div class="flex items-center gap-[8px]">
-              <kbd
-                class={`rounded-[6px] border px-[10px] py-[4px] font-sans text-[12px] font-semibold ${
-                  shortcut
-                    ? 'border-[var(--et-divider)] bg-[var(--et-input-bg)] text-[var(--et-text)]'
-                    : 'border-[var(--et-danger)] bg-[var(--et-danger-bg)] text-[var(--et-danger)]'
-                }`}
-              >
-                {loaded ? shortcut || t('optShortcutUnbound') : '...'}
-              </kbd>
-              <button
-                type="button"
-                onClick={() => void sendRuntimeMessage({ type: 'OPEN_SHORTCUTS_PAGE' })}
-                class="h-[30px] rounded-[7px] bg-[var(--et-accent)] px-[11px] text-[12px] font-medium text-white hover:opacity-90"
-              >
-                {t('optOpenShortcuts')}
-              </button>
+      {/* Main Content */}
+      <main class="opt-main">
+        <div class="opt-content">
+          {/* Interactive Live Preview */}
+          <section class="flex flex-col gap-[8px]">
+            <div class="flex items-center justify-between px-[2px]">
+              <h1 class="m-0 text-[20px] font-semibold tracking-[-0.015em] text-[var(--opt-ink)]">
+                {sectionHeading}
+              </h1>
+              <span class="text-[12px] text-[var(--opt-muted)]">{t('optLivePreview')}</span>
             </div>
-          </SettingRow>
-        </section>
+            <LivePreview settings={settings} resolvedTheme={resolvedTheme} />
+          </section>
 
-        {/* Behavior & Trigger Section */}
-        <section class="et-glass divide-y divide-[var(--et-divider)] rounded-[12px] px-[18px] py-[4px]">
-          <h2 class="m-0 pt-[12px] pb-[8px] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--et-text-faint)]">
-            {t('optionsSectionBehavior')}
-          </h2>
+          {/* General & Shortcut */}
+          {activeNav === 'general' && (
+            <>
+              <section class="opt-group">
+                <SettingRow label={t('optCurrentShortcut')} description={t('optShortcutHint')}>
+                  {loaded && shortcut ? (
+                    <KeycapShortcut shortcut={shortcut} />
+                  ) : (
+                    <span class="rounded-[6px] bg-[var(--opt-danger-soft)] px-[9px] py-[4px] text-[12px] font-medium text-[var(--opt-danger)]">
+                      {loaded ? t('optShortcutUnbound') : '...'}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    class="opt-btn-primary"
+                    onClick={() => void sendRuntimeMessage({ type: 'OPEN_SHORTCUTS_PAGE' })}
+                  >
+                    {t('optOpenShortcuts')}
+                  </button>
+                </SettingRow>
+              </section>
 
-          <SettingRow label={t('optPresentationMode')} description={t('optPresentationModeDesc')}>
-            <select
-              class={selectClass}
-              value={settings.presentationMode}
-              onChange={(e) =>
-                void update(
-                  'presentationMode',
-                  (e.target as HTMLSelectElement).value as PresentationMode,
-                )
-              }
-            >
-              <option value="overlay">{t('optPresentationOverlay')}</option>
-              <option value="popup">{t('optPresentationPopup')}</option>
-            </select>
-          </SettingRow>
+              <section class="opt-group">
+                <SettingRow
+                  label={t('optPresentationMode')}
+                  description={t('optPresentationModeDesc')}
+                >
+                  <SegmentedControl<PresentationMode>
+                    ariaLabel={t('optPresentationMode')}
+                    value={settings.presentationMode}
+                    onChange={(v) => void update('presentationMode', v)}
+                    options={[
+                      { value: 'overlay', label: t('optSegOverlay') },
+                      { value: 'popup', label: t('optSegPopup') },
+                    ]}
+                  />
+                </SettingRow>
 
-          <SettingRow label={t('optTriggerMode')} description={t('optTriggerModeDesc')}>
-            <select
-              class={selectClass}
-              value={settings.triggerMode}
-              onChange={(e) =>
-                void update('triggerMode', (e.target as HTMLSelectElement).value as TriggerMode)
-              }
-            >
-              <option value="toggle">{t('optTriggerToggle')}</option>
-              <option value="hold-release">{t('optTriggerHold')}</option>
-            </select>
-          </SettingRow>
+                <SettingRow label={t('optTriggerMode')} description={t('optTriggerModeDesc')}>
+                  <SegmentedControl<TriggerMode>
+                    ariaLabel={t('optTriggerMode')}
+                    value={settings.triggerMode}
+                    onChange={(v) => void update('triggerMode', v)}
+                    options={[
+                      { value: 'toggle', label: t('optSegToggle') },
+                      { value: 'hold-release', label: t('optSegHold') },
+                    ]}
+                  />
+                </SettingRow>
 
-          <SettingRow label={t('optTabScope')} description={t('optTabScopeDesc')}>
-            <select
-              class={selectClass}
-              value={settings.tabScope}
-              onChange={(e) =>
-                void update('tabScope', (e.target as HTMLSelectElement).value as TabScope)
-              }
-            >
-              <option value="allWindows">{t('optScopeAllWindows')}</option>
-              <option value="currentWindow">{t('optScopeCurrentWindow')}</option>
-            </select>
-          </SettingRow>
-        </section>
+                <SettingRow label={t('optTabScope')} description={t('optTabScopeDesc')}>
+                  <SegmentedControl<TabScope>
+                    ariaLabel={t('optTabScope')}
+                    value={settings.tabScope}
+                    onChange={(v) => void update('tabScope', v)}
+                    options={[
+                      { value: 'allWindows', label: t('optScopeAllWindows') },
+                      { value: 'currentWindow', label: t('optScopeCurrentWindow') },
+                    ]}
+                  />
+                </SettingRow>
+              </section>
+            </>
+          )}
 
-        {/* Grouping & Domain Auto-Group Section */}
-        <section class="et-glass divide-y divide-[var(--et-divider)] rounded-[12px] px-[18px] py-[4px]">
-          <h2 class="m-0 pt-[12px] pb-[8px] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--et-text-faint)]">
-            {t('optionsSectionGrouping')}
-          </h2>
+          {/* Grouping & Domain Auto-Group */}
+          {activeNav === 'grouping' && (
+            <section class="opt-group">
+              <SettingRow label={t('optDefaultView')} description={t('optDefaultViewDesc')}>
+                <SegmentedControl<ViewMode>
+                  ariaLabel={t('optDefaultView')}
+                  value={settings.defaultViewMode}
+                  onChange={(v) => void update('defaultViewMode', v)}
+                  options={[
+                    { value: 'mru', label: t('viewMru') },
+                    { value: 'tabGroups', label: t('viewTabGroups') },
+                    { value: 'window', label: t('viewWindow') },
+                    { value: 'domain', label: t('viewDomain') },
+                  ]}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optDefaultView')} description={t('optDefaultViewDesc')}>
-            <select
-              class={selectClass}
-              value={settings.defaultViewMode}
-              onChange={(e) =>
-                void update('defaultViewMode', (e.target as HTMLSelectElement).value as ViewMode)
-              }
-            >
-              <option value="mru">{t('viewMru')}</option>
-              <option value="tabGroups">{t('viewTabGroups')}</option>
-              <option value="window">{t('viewWindow')}</option>
-              <option value="domain">{t('viewDomain')}</option>
-            </select>
-          </SettingRow>
+              <SettingRow label={t('optGroupLayout')} description={t('optGroupLayoutDesc')}>
+                <SegmentedControl<GroupLayoutMode>
+                  ariaLabel={t('optGroupLayout')}
+                  value={settings.groupLayout}
+                  onChange={(v) => void update('groupLayout', v)}
+                  options={[
+                    { value: 'cards', label: t('optLayoutCards') },
+                    { value: 'sidebar', label: t('optLayoutSidebar') },
+                    { value: 'grid', label: t('optLayoutGrid') },
+                    { value: 'pills', label: t('optLayoutPills') },
+                  ]}
+                />
+              </SettingRow>
 
-          <SettingRow
-            label={t('optDomainGranularity')}
-            description={t('optDomainGranularityDesc')}
-          >
-            <select
-              class={selectClass}
-              value={settings.domainGranularity}
-              onChange={(e) =>
-                void update(
-                  'domainGranularity',
-                  (e.target as HTMLSelectElement).value as DomainGranularity,
-                )
-              }
-            >
-              <option value="etld1">{t('optGranularityEtld1')}</option>
-              <option value="hostname">{t('optGranularityHostname')}</option>
-            </select>
-          </SettingRow>
+              <SettingRow
+                label={t('optDomainGranularity')}
+                description={t('optDomainGranularityDesc')}
+              >
+                <SegmentedControl<DomainGranularity>
+                  ariaLabel={t('optDomainGranularity')}
+                  value={settings.domainGranularity}
+                  onChange={(v) => void update('domainGranularity', v)}
+                  options={[
+                    { value: 'etld1', label: t('optSegEtld1') },
+                    { value: 'hostname', label: t('optSegHostname') },
+                  ]}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optMinTabsToGroup')} description={t('optMinTabsToGroupDesc')}>
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={settings.minTabsToGroup}
-              onChange={(e) => {
-                const raw = Number((e.target as HTMLInputElement).value);
-                if (Number.isFinite(raw)) void update('minTabsToGroup', raw);
-              }}
-              class={`${selectClass} w-[72px] text-center tabular-nums`}
-            />
-          </SettingRow>
+              <SettingRow
+                label={t('optMinTabsToGroup')}
+                description={t('optMinTabsToGroupDesc')}
+              >
+                <Stepper
+                  ariaLabel={t('optMinTabsToGroup')}
+                  value={settings.minTabsToGroup}
+                  min={1}
+                  max={20}
+                  onChange={(v) => void update('minTabsToGroup', v)}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optSkipGrouped')} description={t('optSkipGroupedDesc')}>
-            <Toggle
-              checked={settings.skipGrouped}
-              onChange={(v) => void update('skipGrouped', v)}
-              label={t('optSkipGrouped')}
-            />
-          </SettingRow>
+              <SettingRow label={t('optSkipGrouped')} description={t('optSkipGroupedDesc')}>
+                <Toggle
+                  checked={settings.skipGrouped}
+                  onChange={(v) => void update('skipGrouped', v)}
+                  label={t('optSkipGrouped')}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optSkipPinned')} description={t('optSkipPinnedDesc')}>
-            <Toggle
-              checked={settings.skipPinned}
-              onChange={(v) => void update('skipPinned', v)}
-              label={t('optSkipPinned')}
-            />
-          </SettingRow>
-        </section>
+              <SettingRow label={t('optSkipPinned')} description={t('optSkipPinnedDesc')}>
+                <Toggle
+                  checked={settings.skipPinned}
+                  onChange={(v) => void update('skipPinned', v)}
+                  label={t('optSkipPinned')}
+                />
+              </SettingRow>
+            </section>
+          )}
 
-        {/* Appearance & Badges Section */}
-        <section class="et-glass divide-y divide-[var(--et-divider)] rounded-[12px] px-[18px] py-[4px]">
-          <h2 class="m-0 pt-[12px] pb-[8px] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--et-text-faint)]">
-            {t('optionsSectionAppearance')}
-          </h2>
+          {/* Appearance & Badges */}
+          {activeNav === 'appearance' && (
+            <section class="opt-group">
+              <SettingRow label={t('optTheme')}>
+                <SegmentedControl<ThemeMode>
+                  ariaLabel={t('optTheme')}
+                  value={settings.theme}
+                  onChange={(v) => void update('theme', v)}
+                  options={[
+                    { value: 'system', label: t('optThemeSystem') },
+                    { value: 'light', label: t('optThemeLight') },
+                    { value: 'dark', label: t('optThemeDark') },
+                  ]}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optTheme')}>
-            <select
-              class={selectClass}
-              value={settings.theme}
-              onChange={(e) =>
-                void update('theme', (e.target as HTMLSelectElement).value as ThemeMode)
-              }
-            >
-              <option value="system">{t('optThemeSystem')}</option>
-              <option value="light">{t('optThemeLight')}</option>
-              <option value="dark">{t('optThemeDark')}</option>
-            </select>
-          </SettingRow>
+              <SettingRow label={t('optDensity')}>
+                <SegmentedControl<DensityMode>
+                  ariaLabel={t('optDensity')}
+                  value={settings.density}
+                  onChange={(v) => void update('density', v)}
+                  options={[
+                    { value: 'compact', label: t('optDensityCompact') },
+                    { value: 'comfortable', label: t('optDensityComfortable') },
+                  ]}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optDensity')}>
-            <select
-              class={selectClass}
-              value={settings.density}
-              onChange={(e) =>
-                void update('density', (e.target as HTMLSelectElement).value as DensityMode)
-              }
-            >
-              <option value="compact">{t('optDensityCompact')}</option>
-              <option value="comfortable">{t('optDensityComfortable')}</option>
-            </select>
-          </SettingRow>
+              <SettingRow label={t('optShowSearchBar')} description={t('optShowSearchBarDesc')}>
+                <Toggle
+                  checked={settings.showSearchBar}
+                  onChange={(v) => void update('showSearchBar', v)}
+                  label={t('optShowSearchBar')}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optShowSearchBar')} description={t('optShowSearchBarDesc')}>
-            <Toggle
-              checked={settings.showSearchBar}
-              onChange={(v) => void update('showSearchBar', v)}
-              label={t('optShowSearchBar')}
-            />
-          </SettingRow>
+              <SettingRow label={t('optShowWindowBadge')}>
+                <Toggle
+                  checked={settings.showWindowBadge}
+                  onChange={(v) => void update('showWindowBadge', v)}
+                  label={t('optShowWindowBadge')}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optShowWindowBadge')}>
-            <Toggle
-              checked={settings.showWindowBadge}
-              onChange={(v) => void update('showWindowBadge', v)}
-              label={t('optShowWindowBadge')}
-            />
-          </SettingRow>
+              <SettingRow label={t('optShowGroupBadge')}>
+                <Toggle
+                  checked={settings.showGroupBadge}
+                  onChange={(v) => void update('showGroupBadge', v)}
+                  label={t('optShowGroupBadge')}
+                />
+              </SettingRow>
 
-          <SettingRow label={t('optShowGroupBadge')}>
-            <Toggle
-              checked={settings.showGroupBadge}
-              onChange={(v) => void update('showGroupBadge', v)}
-              label={t('optShowGroupBadge')}
-            />
-          </SettingRow>
-
-          <SettingRow label={t('optShowQuickNumbers')}>
-            <Toggle
-              checked={settings.showQuickNumbers}
-              onChange={(v) => void update('showQuickNumbers', v)}
-              label={t('optShowQuickNumbers')}
-            />
-          </SettingRow>
-        </section>
-      </div>
+              <SettingRow label={t('optShowQuickNumbers')}>
+                <Toggle
+                  checked={settings.showQuickNumbers}
+                  onChange={(v) => void update('showQuickNumbers', v)}
+                  label={t('optShowQuickNumbers')}
+                />
+              </SettingRow>
+            </section>
+          )}
+        </div>
+      </main>
 
       {toast && (
-        <div class="fixed bottom-[24px] left-1/2 -translate-x-1/2 rounded-full bg-[rgba(20,22,28,0.9)] px-[16px] py-[7px] text-[12px] font-medium text-white shadow-lg">
+        <div
+          role="status"
+          class="fixed bottom-[24px] right-[24px] rounded-full bg-[rgba(20,22,28,0.88)] px-[14px] py-[6px] text-[12px] font-medium text-white shadow-lg"
+        >
           {toast}
         </div>
       )}

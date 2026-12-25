@@ -318,5 +318,62 @@
   },
   "optResetToast": {
     "message": "Defaults restored"
+  },
+  "optNavGeneral": {
+    "message": "General"
+  },
+  "optNavGrouping": {
+    "message": "Grouping"
+  },
+  "optNavAppearance": {
+    "message": "Appearance"
+  },
+  "optLivePreview": {
+    "message": "Live Preview"
+  },
+  "optSegOverlay": {
+    "message": "Centered Overlay"
+  },
+  "optSegPopup": {
+    "message": "Toolbar Popup"
+  },
+  "optSegToggle": {
+    "message": "Toggle & Filter"
+  },
+  "optSegHold": {
+    "message": "Hold & Release"
+  },
+  "optSegEtld1": {
+    "message": "Root domain"
+  },
+  "optSegHostname": {
+    "message": "Full hostname"
+  },
+  "optResetDoneHint": {
+    "message": "Settings saved automatically"
+  },
+  "optGroupLayout": {
+    "message": "Group layout style"
+  },
+  "optGroupLayoutDesc": {
+    "message": "Choose how grouped tabs are separated and browsed."
+  },
+  "optLayoutCards": {
+    "message": "Color Cards"
+  },
+  "optLayoutSidebar": {
+    "message": "Sidebar"
+  },
+  "optLayoutGrid": {
+    "message": "Grid"
+  },
+  "optLayoutPills": {
+    "message": "Top Pills"
+  },
+  "groupAll": {
+    "message": "All"
+  },
+  "actionCycleLayout": {
+    "message": "Switch layout"
   }
 }

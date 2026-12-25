@@ -1,5 +1,11 @@
-import { extractDomainKey, INTERNAL_DOMAIN_KEY, pickStableGroupColor } from './domain';
+import {
+  CHROME_GROUP_COLORS,
+  extractDomainKey,
+  INTERNAL_DOMAIN_KEY,
+  pickStableGroupColor,
+} from './domain';
 import type {
+  ChromeGroupColor,
   DomainGranularity,
   DomainGroupPlanItem,
   TabGroupInfo,
@@ -8,6 +14,10 @@ import type {
   ViewMode,
   WindowInfo,
 } from './types';
+
+const VIBRANT_COLORS: readonly ChromeGroupColor[] = CHROME_GROUP_COLORS.filter(
+  (c) => c !== 'grey',
+);
 
 export interface GroupingLabels {
   ungrouped: string;
@@ -76,7 +86,7 @@ export function buildGroupedSections(
       else buckets.set(key, { tabs: [tab], isInternal });
     }
 
-    return Array.from(buckets.entries())
+    const sorted: TabSection[] = Array.from(buckets.entries())
       .map(([key, bucket]) => ({
         id: `dom:${key}`,
         kind: bucket.isInternal ? ('internal' as const) : ('domain' as const),
@@ -84,7 +94,7 @@ export function buildGroupedSections(
         count: bucket.tabs.length,
         tabs: bucket.tabs,
         domainKey: bucket.isInternal ? INTERNAL_DOMAIN_KEY : key,
-        color: bucket.isInternal ? 'grey' : pickStableGroupColor(key),
+        color: bucket.isInternal ? ('grey' as ChromeGroupColor) : pickStableGroupColor(key),
       }))
       .sort((a, b) => {
         if (a.kind === 'internal' && b.kind !== 'internal') return 1;
@@ -92,6 +102,20 @@ export function buildGroupedSections(
         if (b.count !== a.count) return b.count - a.count;
         return a.title.localeCompare(b.title);
       });
+
+    // De-collide adjacent non-internal domain colors so neighboring bars stay visually distinct
+    let prevColor: ChromeGroupColor | null = null;
+    for (const sec of sorted) {
+      if (sec.kind === 'internal') continue;
+      if (prevColor && sec.color === prevColor) {
+        const idx = VIBRANT_COLORS.indexOf(sec.color);
+        const nextIdx = (idx + 1) % VIBRANT_COLORS.length;
+        sec.color = VIBRANT_COLORS[nextIdx] ?? 'cyan';
+      }
+      prevColor = sec.color ?? null;
+    }
+
+    return sorted;
   }
 
   // viewMode === 'tabGroups'

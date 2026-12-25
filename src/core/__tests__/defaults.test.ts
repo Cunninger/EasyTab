@@ -13,6 +13,7 @@ describe('defaults / mergeSettings', () => {
       presentationMode: 'popup',
       triggerMode: 'invalid' as unknown as 'toggle',
       defaultViewMode: 'domain',
+      groupLayout: 'sidebar',
       domainGranularity: 'hostname',
       minTabsToGroup: 4,
       skipGrouped: false,
@@ -21,6 +22,10 @@ describe('defaults / mergeSettings', () => {
     expect(merged.presentationMode).toBe('popup');
     expect(merged.triggerMode).toBe(DEFAULT_SETTINGS.triggerMode);
     expect(merged.defaultViewMode).toBe('domain');
+    expect(merged.groupLayout).toBe('sidebar');
+    expect(mergeSettings({ groupLayout: 'bogus' as unknown as 'cards' }).groupLayout).toBe(
+      'cards',
+    );
     expect(merged.domainGranularity).toBe('hostname');
     expect(merged.minTabsToGroup).toBe(4);
     expect(merged.skipGrouped).toBe(false);

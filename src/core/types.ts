@@ -5,6 +5,7 @@ export type TabScope = 'allWindows' | 'currentWindow';
 export type DomainGranularity = 'etld1' | 'hostname';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type DensityMode = 'compact' | 'comfortable';
+export type GroupLayoutMode = 'cards' | 'sidebar' | 'grid' | 'pills';
 export type HostMode = 'overlay' | 'popup' | 'window';
 
 export type ChromeGroupColor =
@@ -22,6 +23,7 @@ export interface EasyTabSettings {
   presentationMode: PresentationMode;
   triggerMode: TriggerMode;
   defaultViewMode: ViewMode;
+  groupLayout: GroupLayoutMode;
   tabScope: TabScope;
   domainGranularity: DomainGranularity;
   minTabsToGroup: number;

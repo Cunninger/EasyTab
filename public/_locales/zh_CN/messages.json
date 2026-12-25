@@ -318,5 +318,62 @@
   },
   "optResetToast": {
     "message": "已恢复默认设置"
+  },
+  "optNavGeneral": {
+    "message": "常规与快捷键"
+  },
+  "optNavGrouping": {
+    "message": "分组与域名"
+  },
+  "optNavAppearance": {
+    "message": "外观与角标"
+  },
+  "optLivePreview": {
+    "message": "实时预览"
+  },
+  "optSegOverlay": {
+    "message": "居中悬浮"
+  },
+  "optSegPopup": {
+    "message": "工具栏弹窗"
+  },
+  "optSegToggle": {
+    "message": "唤起筛选"
+  },
+  "optSegHold": {
+    "message": "按住松开"
+  },
+  "optSegEtld1": {
+    "message": "主域名"
+  },
+  "optSegHostname": {
+    "message": "完整主机名"
+  },
+  "optResetDoneHint": {
+    "message": "所有修改自动同步保存"
+  },
+  "optGroupLayout": {
+    "message": "分组布局样式"
+  },
+  "optGroupLayoutDesc": {
+    "message": "选择分组视图下各分组的视觉分隔与浏览布局。"
+  },
+  "optLayoutCards": {
+    "message": "色条分组块"
+  },
+  "optLayoutSidebar": {
+    "message": "左右双栏"
+  },
+  "optLayoutGrid": {
+    "message": "多列卡片墙"
+  },
+  "optLayoutPills": {
+    "message": "顶部胶囊"
+  },
+  "groupAll": {
+    "message": "全部"
+  },
+  "actionCycleLayout": {
+    "message": "切换布局样式"
   }
 }
