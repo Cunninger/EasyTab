@@ -29,7 +29,7 @@ function PopupHost() {
     };
   }, []);
 
-  const handleClose = useCallback((reason?: 'confirm' | 'cancel') => {
+  const handleClose = useCallback((reason?: 'confirm' | 'cancel' | 'backdrop') => {
     if (isPeekMode && reason === 'cancel') {
       void sendRuntimeMessage({ type: 'CANCEL_PEEK' }).finally(() => {
         window.close();

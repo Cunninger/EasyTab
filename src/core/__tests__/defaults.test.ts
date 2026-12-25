@@ -50,6 +50,14 @@ describe('defaults / mergeSettings', () => {
     expect(DEFAULT_SETTINGS.peekDock).toBe('left');
     expect(DEFAULT_SETTINGS.peekDelay).toBe('balanced');
     expect(DEFAULT_SETTINGS.peekSkipDiscarded).toBe(true);
+    expect(DEFAULT_SETTINGS.peekOpacity).toBe('standard');
+    expect(DEFAULT_SETTINGS.peekAutoGhost).toBe(true);
+    expect(mergeSettings({ peekOpacity: 'sheer' }).peekOpacity).toBe('sheer');
+    expect(mergeSettings({ peekOpacity: 'ultra' }).peekOpacity).toBe('ultra');
+    expect(mergeSettings({ peekOpacity: 'glass' as unknown as 'standard' }).peekOpacity).toBe(
+      'standard',
+    );
+    expect(mergeSettings({ peekAutoGhost: false }).peekAutoGhost).toBe(false);
     expect(mergeSettings({ previewMode: 'off' }).previewMode).toBe('off');
     expect(mergeSettings({ previewMode: 'peek' }).previewMode).toBe('peek');
     expect(mergeSettings({ previewMode: 'popover' as unknown as 'peek' }).previewMode).toBe(
@@ -104,6 +112,8 @@ describe('defaults / mergeSettings', () => {
       previewTrigger: 'hover-and-keyboard',
       peekDock: 'right',
       peekDelay: 'fast',
+      peekOpacity: 'sheer',
+      peekAutoGhost: false,
       peekSkipDiscarded: false,
     });
     const json = serializeSettings(custom);

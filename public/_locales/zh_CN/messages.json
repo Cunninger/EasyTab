@@ -496,7 +496,7 @@
     "message": "背后实时窥视"
   },
   "optEnableLivePeekDesc": {
-    "message": "开启后按快捷键在侧边弹出独立浮窗，悬停即实时预览背后真实网页，按 Esc 自动还原；关闭则使用居中毛玻璃浮层。"
+    "message": "开启后在普通网页使用无边框透明跨页跟随浮层，悬停即实时预览背后真实网页（受限页自动降级独立浮窗）；关闭则使用居中毛玻璃浮层。"
   },
   "optPreviewTrigger": {
     "message": "窥视触发方式"
@@ -514,7 +514,7 @@
     "message": "浮窗停靠位置"
   },
   "optPeekDockDesc": {
-    "message": "选择浮窗默认贴左或贴右停靠；选择「记住位置」会自动保存你上次拖拽的位置和大小。"
+    "message": "选择面板默认贴左或贴右停靠；受限页独立浮窗选「记住位置」会自动保存上次拖拽的位置和大小。"
   },
   "optPeekDockLeft": {
     "message": "左侧停靠"
@@ -562,6 +562,43 @@
   },
   "peekStatusSkippedDiscarded": {
     "message": "已跳过休眠页：$1（点击后加载）",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optPeekOpacity": {
+    "message": "浮层透明度"
+  },
+  "optPeekOpacityDesc": {
+    "message": "调节透明实时窥视面板的基础通透度（受限页独立浮窗不支持透明）。"
+  },
+  "optPeekOpacityStandard": {
+    "message": "清晰"
+  },
+  "optPeekOpacitySheer": {
+    "message": "轻透"
+  },
+  "optPeekOpacityUltra": {
+    "message": "极透"
+  },
+  "optPeekAutoGhost": {
+    "message": "停稳自动渐透"
+  },
+  "optPeekAutoGhostDesc": {
+    "message": "平时保持清晰方便挑选，鼠标停稳预览背后网页时自动淡化面板，移动鼠标立刻恢复清晰。"
+  },
+  "peekStatusSkippedRestricted": {
+    "message": "受限页无法叠加透明浮层：$1（点击直接跳转）",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "peekStatusSkippedCrossWindow": {
+    "message": "跨窗口标签：$1（点击切换窗口）",
     "placeholders": {
       "1": {
         "content": "$1"

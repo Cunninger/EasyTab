@@ -388,3 +388,114 @@
   font-weight: 500;
   color: var(--et-text-muted);
 }
+
+/* Transparent Live Peek opacity presets (low-blur so background page stays legible) */
+.et-root[data-theme='light'][data-peek-opacity='sheer'] {
+  --et-panel-bg: rgba(242, 245, 251, 0.56);
+  --et-card-bg: rgba(255, 255, 255, 0.44);
+  --et-card-header-bg: rgba(255, 255, 255, 0.16);
+  --et-sidebar-bg: rgba(240, 244, 250, 0.34);
+  --et-sidebar-active-bg: rgba(255, 255, 255, 0.72);
+  --et-surface-subtle: rgba(15, 23, 42, 0.06);
+}
+.et-root[data-theme='dark'][data-peek-opacity='sheer'] {
+  --et-panel-bg: rgba(24, 27, 35, 0.56);
+  --et-card-bg: rgba(255, 255, 255, 0.055);
+  --et-card-header-bg: rgba(255, 255, 255, 0.03);
+  --et-sidebar-bg: rgba(16, 18, 24, 0.34);
+  --et-sidebar-active-bg: rgba(255, 255, 255, 0.14);
+}
+.et-root[data-peek-opacity='sheer'].et-glass,
+.et-root[data-peek-opacity='sheer'] .et-glass {
+  backdrop-filter: blur(8px) saturate(145%);
+  -webkit-backdrop-filter: blur(8px) saturate(145%);
+}
+
+.et-root[data-theme='light'][data-peek-opacity='ultra'] {
+  --et-panel-bg: rgba(246, 248, 252, 0.3);
+  --et-card-bg: rgba(255, 255, 255, 0.24);
+  --et-card-header-bg: rgba(255, 255, 255, 0.1);
+  --et-sidebar-bg: rgba(246, 248, 252, 0.18);
+  --et-sidebar-active-bg: rgba(255, 255, 255, 0.58);
+  --et-surface-subtle: rgba(255, 255, 255, 0.22);
+  --et-panel-border: rgba(255, 255, 255, 0.55);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
+}
+.et-root[data-theme='dark'][data-peek-opacity='ultra'] {
+  --et-panel-bg: rgba(18, 20, 27, 0.32);
+  --et-card-bg: rgba(255, 255, 255, 0.04);
+  --et-card-header-bg: rgba(255, 255, 255, 0.02);
+  --et-sidebar-bg: rgba(12, 14, 20, 0.2);
+  --et-sidebar-active-bg: rgba(255, 255, 255, 0.15);
+  --et-panel-border: rgba(255, 255, 255, 0.16);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.et-root[data-peek-opacity='ultra'].et-glass,
+.et-root[data-peek-opacity='ultra'] .et-glass {
+  backdrop-filter: blur(3px) saturate(125%);
+  -webkit-backdrop-filter: blur(3px) saturate(125%);
+}
+
+/* Auto-Ghost transitions: stay crisp when browsing, fade gracefully while resting on a peeked tab */
+.et-root[data-peek-opacity] {
+  transition:
+    width 150ms ease,
+    background-color 240ms ease,
+    box-shadow 240ms ease,
+    border-color 240ms ease,
+    backdrop-filter 240ms ease;
+}
+
+.et-root[data-theme='light'][data-ghost='true'] {
+  --et-panel-bg: rgba(248, 250, 253, 0.14);
+  --et-card-bg: rgba(255, 255, 255, 0.08);
+  --et-card-header-bg: transparent;
+  --et-card-border: rgba(15, 23, 42, 0.06);
+  --et-card-shadow: none;
+  --et-sidebar-bg: rgba(248, 250, 253, 0.08);
+  --et-panel-border: rgba(255, 255, 255, 0.36);
+  --et-panel-shadow: 0 12px 32px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --et-ghost-active-bg: rgba(255, 255, 255, 0.9);
+  --et-divider: rgba(15, 23, 42, 0.045);
+}
+
+.et-root[data-theme='dark'][data-ghost='true'] {
+  --et-panel-bg: rgba(16, 18, 24, 0.16);
+  --et-card-bg: rgba(255, 255, 255, 0.025);
+  --et-card-header-bg: transparent;
+  --et-card-border: rgba(255, 255, 255, 0.06);
+  --et-card-shadow: none;
+  --et-sidebar-bg: rgba(12, 14, 20, 0.08);
+  --et-panel-border: rgba(255, 255, 255, 0.1);
+  --et-panel-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --et-ghost-active-bg: rgba(28, 32, 42, 0.88);
+  --et-divider: rgba(255, 255, 255, 0.045);
+}
+
+.et-root[data-ghost='true'].et-glass,
+.et-root[data-ghost='true'] .et-glass {
+  backdrop-filter: blur(2px) saturate(110%);
+  -webkit-backdrop-filter: blur(2px) saturate(110%);
+}
+
+.et-ghost-fade {
+  transition: opacity 200ms ease;
+}
+
+.et-root[data-ghost='true'] .et-ghost-fade {
+  opacity: 0.3;
+}
+
+.et-root[data-ghost='true'] [role='option'] {
+  transition: opacity 200ms ease, background-color 180ms ease;
+}
+
+.et-root[data-ghost='true'] [role='option'][data-selected='false'] {
+  opacity: 0.26;
+}
+
+.et-root[data-ghost='true'] [role='option'][data-selected='true'] {
+  opacity: 1 !important;
+  background-color: var(--et-ghost-active-bg) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12), 0 0 0 1px var(--et-accent-fill) !important;
+}

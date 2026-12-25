@@ -157,3 +157,30 @@ export function buildRestoreTargets(
   }
   return targets;
 }
+
+export function getOverlayDockAlignment(dock: PeekDockMode): 'flex-start' | 'flex-end' {
+  return dock === 'right' ? 'flex-end' : 'flex-start';
+}
+
+export function computePeekOverlayWidth(
+  isGroupedView: boolean,
+  groupLayout: GroupLayoutMode,
+  panelSize: PanelSizeMode,
+): string {
+  if (isGroupedView && groupLayout === 'sidebar') {
+    if (panelSize === 'compact') return '520px';
+    if (panelSize === 'wide') return '640px';
+    return '580px';
+  }
+  if (panelSize === 'compact') return '440px';
+  if (panelSize === 'wide') return '540px';
+  return '480px';
+}
+
+export function hasPointerMovedBeyondThreshold(
+  origin: { x: number; y: number },
+  current: { x: number; y: number },
+  thresholdPx = 10,
+): boolean {
+  return Math.hypot(current.x - origin.x, current.y - origin.y) >= thresholdPx;
+}

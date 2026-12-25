@@ -13,6 +13,7 @@ export type PreviewMode = 'off' | 'peek';
 export type PreviewTriggerMode = 'hover' | 'hover-and-keyboard';
 export type PeekDockMode = 'left' | 'right' | 'remember';
 export type PeekDelayMode = 'fast' | 'balanced' | 'steady';
+export type PeekOpacityMode = 'standard' | 'sheer' | 'ultra';
 export type HostMode = 'overlay' | 'popup' | 'window';
 
 export type ChromeGroupColor =
@@ -54,8 +55,28 @@ export interface EasyTabSettings {
   previewTrigger: PreviewTriggerMode;
   peekDock: PeekDockMode;
   peekDelay: PeekDelayMode;
+  peekOpacity: PeekOpacityMode;
+  peekAutoGhost: boolean;
   peekSkipDiscarded: boolean;
 }
+
+export interface OverlayPeekState {
+  viewMode: ViewMode;
+  groupLayout: GroupLayoutMode;
+  domainGranularity: DomainGranularity;
+  selectedSectionId: string | null;
+  query: string;
+  selectedIndex: number;
+  collapsedSections: Record<string, boolean>;
+  sidebarScrollTop: number;
+  listScrollTop: number;
+  activePeekTabId: number | null;
+  dock: PeekDockMode;
+}
+
+export type OverlayPeekTransferResult =
+  | { ok: true; transferred: boolean }
+  | { ok: false; reason: 'restricted' | 'cross-window' | 'unavailable' };
 
 export interface TabItem {
   id: number;
@@ -132,6 +153,9 @@ export type RuntimeMessage =
   | { type: 'GET_SNAPSHOT'; overrideWindowId?: number }
   | { type: 'PEEK_TAB'; tabId: number; windowId: number }
   | { type: 'CANCEL_PEEK' }
+  | { type: 'PEEK_OVERLAY_TAB'; tabId: number; windowId: number; state: OverlayPeekState }
+  | { type: 'CANCEL_OVERLAY_PEEK' }
+  | { type: 'CONFIRM_OVERLAY_PEEK' }
   | { type: 'ACTIVATE_TAB'; tabId: number; windowId: number }
   | { type: 'CLOSE_TABS'; tabIds: number[] }
   | { type: 'TOGGLE_MUTE'; tabId: number; muted: boolean }
@@ -160,11 +184,17 @@ export type RuntimeMessage =
   | { type: 'OPEN_OPTIONS_PAGE' }
   | { type: 'CLOSE_FALLBACK_WINDOW' };
 
-export type ContentMessage = {
-  type: 'OPEN_OR_STEP_OVERLAY';
-  triggerMode: TriggerMode;
-  shortcut: string;
-};
+export type ContentMessage =
+  | {
+      type: 'OPEN_OR_STEP_OVERLAY';
+      triggerMode: TriggerMode;
+      shortcut: string;
+      peekOverlay?: boolean;
+      dock?: PeekDockMode;
+      restoreState?: OverlayPeekState;
+      initialSnapshot?: SwitcherSnapshot;
+    }
+  | { type: 'CLOSE_OVERLAY' };
 
 export type WindowMessage = {
   type: 'STEP_SWITCHER_WINDOW';

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildRestoreTargets,
+  computePeekOverlayWidth,
   computePeekWindowBounds,
+  getOverlayDockAlignment,
   getPeekHoverDelayMs,
+  hasPointerMovedBeyondThreshold,
   parseSavedPeekBounds,
 } from '../peek';
 
@@ -129,5 +132,22 @@ describe('peek helpers', () => {
       { windowId: 2, tabId: 202 },
     ]);
     expect(buildRestoreTargets(original, touched, 2)).toEqual([{ windowId: 1, tabId: 101 }]);
+  });
+
+  it('computes overlay dock alignment, compact HUD width, and pointer movement threshold', () => {
+    expect(getOverlayDockAlignment('left')).toBe('flex-start');
+    expect(getOverlayDockAlignment('remember')).toBe('flex-start');
+    expect(getOverlayDockAlignment('right')).toBe('flex-end');
+
+    expect(computePeekOverlayWidth(true, 'sidebar', 'standard')).toBe('580px');
+    expect(computePeekOverlayWidth(true, 'sidebar', 'compact')).toBe('520px');
+    expect(computePeekOverlayWidth(true, 'sidebar', 'wide')).toBe('640px');
+    expect(computePeekOverlayWidth(false, 'cards', 'standard')).toBe('480px');
+    expect(computePeekOverlayWidth(false, 'cards', 'compact')).toBe('440px');
+    expect(computePeekOverlayWidth(false, 'cards', 'wide')).toBe('540px');
+
+    expect(hasPointerMovedBeyondThreshold({ x: 100, y: 100 }, { x: 106, y: 107 }, 10)).toBe(false);
+    expect(hasPointerMovedBeyondThreshold({ x: 100, y: 100 }, { x: 106, y: 108 }, 10)).toBe(true);
+    expect(hasPointerMovedBeyondThreshold({ x: 0, y: 0 }, { x: 10, y: 0 }, 10)).toBe(true);
   });
 });

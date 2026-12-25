@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DEFAULT_SETTINGS, DEFAULT_SHORTCUT } from '../../core/defaults';
 import { splitDomainDisplay } from '../../core/domain';
 import { buildGroupedSections } from '../../core/grouping';
 import { t } from '../../core/i18n';
 import { getInitialSelectionIndex } from '../../core/mru';
-import { getPeekHoverDelayMs } from '../../core/peek';
+import {
+  computePeekOverlayWidth,
+  getPeekHoverDelayMs,
+  hasPointerMovedBeyondThreshold,
+} from '../../core/peek';
 import { filterAndRankTabs } from '../../core/search';
 import { formatAltShortcut } from '../../core/shortcut';
 import type {
@@ -13,6 +17,8 @@ import type {
   DomainGranularity,
   GroupLayoutMode,
   HostMode,
+  OverlayPeekState,
+  OverlayPeekTransferResult,
   SwitcherSnapshot,
   TabGroupInfo,
   TabItem,
@@ -71,45 +77,85 @@ function computeOverlayWidth(
 type PeekBannerState =
   | { kind: 'idle' }
   | { kind: 'peeking'; tab: TabItem }
-  | { kind: 'skipped-discarded'; tab: TabItem };
+  | { kind: 'skipped-discarded'; tab: TabItem }
+  | { kind: 'skipped-restricted'; tab: TabItem }
+  | { kind: 'skipped-cross-window'; tab: TabItem };
 
 interface SwitcherAppProps {
   hostMode: HostMode;
   peekMode?: boolean;
   stepSignal?: number;
-  onRequestClose: (reason?: 'confirm' | 'cancel') => void;
+  restoreState?: OverlayPeekState;
+  initialSnapshot?: SwitcherSnapshot;
+  onRequestClose: (reason?: 'confirm' | 'cancel' | 'backdrop') => void;
 }
 
 export function SwitcherApp({
   hostMode,
   peekMode = false,
   stepSignal = 0,
+  restoreState,
+  initialSnapshot,
   onRequestClose,
 }: SwitcherAppProps) {
-  const [snapshot, setSnapshot] = useState<SwitcherSnapshot | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>(DEFAULT_SETTINGS.defaultViewMode);
-  const [groupLayout, setGroupLayout] = useState<GroupLayoutMode>(DEFAULT_SETTINGS.groupLayout);
-  const [domainGranularity, setDomainGranularity] = useState<DomainGranularity>(
-    DEFAULT_SETTINGS.domainGranularity,
+  const isOverlayPeek = peekMode && hostMode === 'overlay';
+
+  const [snapshot, setSnapshot] = useState<SwitcherSnapshot | null>(initialSnapshot ?? null);
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    restoreState?.viewMode ??
+      initialSnapshot?.settings.defaultViewMode ??
+      DEFAULT_SETTINGS.defaultViewMode,
   );
-  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [groupLayout, setGroupLayout] = useState<GroupLayoutMode>(
+    restoreState?.groupLayout ??
+      initialSnapshot?.settings.groupLayout ??
+      DEFAULT_SETTINGS.groupLayout,
+  );
+  const [domainGranularity, setDomainGranularity] = useState<DomainGranularity>(
+    restoreState?.domainGranularity ??
+      initialSnapshot?.settings.domainGranularity ??
+      DEFAULT_SETTINGS.domainGranularity,
+  );
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
+    restoreState?.selectedSectionId ?? null,
+  );
+  const [query, setQuery] = useState(restoreState?.query ?? '');
+  const [selectedIndex, setSelectedIndex] = useState(restoreState?.selectedIndex ?? 0);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(
+    restoreState?.collapsedSections ?? {},
+  );
   const [searchFocused, setSearchFocused] = useState(false);
   const [groupMenuTab, setGroupMenuTab] = useState<TabItem | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [viewInitialized, setViewInitialized] = useState(false);
-  const [peekBanner, setPeekBanner] = useState<PeekBannerState>({ kind: 'idle' });
+  const [viewInitialized, setViewInitialized] = useState(
+    Boolean(initialSnapshot || restoreState),
+  );
+  const [peekBanner, setPeekBanner] = useState<PeekBannerState>(() => {
+    if (restoreState?.activePeekTabId !== null && restoreState?.activePeekTabId !== undefined) {
+      const matched = initialSnapshot?.tabs.find((item) => item.id === restoreState.activePeekTabId);
+      if (matched) return { kind: 'peeking', tab: matched };
+    }
+    return { kind: 'idle' };
+  });
+  const [ghostActive, setGhostActive] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const sidebarScrollRef = useRef<HTMLElement>(null);
+  const listScrollRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
   const toastTimerRef = useRef<number | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
   const peekTimerRef = useRef<number | null>(null);
+  const ghostTimerRef = useRef<number | null>(null);
+  const ghostActiveRef = useRef(false);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const ghostOriginPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const lastPeekedTabIdRef = useRef<number | null>(restoreState?.activePeekTabId ?? null);
   const hasUserNavigatedRef = useRef(false);
   const lastStepSignalRef = useRef(stepSignal);
+
+  ghostActiveRef.current = ghostActive;
 
   const settings = snapshot?.settings ?? DEFAULT_SETTINGS;
   const nativeGroupEnabled = settings.enableNativeGroupActions;
@@ -143,8 +189,50 @@ export function SwitcherApp({
     }
   }, [showToast, viewInitialized]);
 
+  const cancelGhostTimer = useCallback(() => {
+    if (ghostTimerRef.current !== null) {
+      window.clearTimeout(ghostTimerRef.current);
+      ghostTimerRef.current = null;
+    }
+  }, []);
+
+  const wakeFromGhost = useCallback(() => {
+    cancelGhostTimer();
+    if (ghostActiveRef.current) {
+      setGhostActive(false);
+      ghostOriginPointerRef.current = null;
+    }
+  }, [cancelGhostTimer]);
+
+  const scheduleAutoGhost = useCallback(() => {
+    if (!isOverlayPeek || !settings.peekAutoGhost || groupMenuTab !== null) return;
+    cancelGhostTimer();
+    ghostTimerRef.current = window.setTimeout(() => {
+      ghostTimerRef.current = null;
+      if (lastPointerRef.current) {
+        ghostOriginPointerRef.current = { ...lastPointerRef.current };
+      }
+      setGhostActive(true);
+    }, 320);
+  }, [isOverlayPeek, settings.peekAutoGhost, groupMenuTab, cancelGhostTimer]);
+
+  useLayoutEffect(() => {
+    if (!restoreState) return;
+    if (sidebarScrollRef.current && restoreState.sidebarScrollTop > 0) {
+      sidebarScrollRef.current.scrollTop = restoreState.sidebarScrollTop;
+    }
+    if (listScrollRef.current && restoreState.listScrollTop > 0) {
+      listScrollRef.current.scrollTop = restoreState.listScrollTop;
+    }
+  }, []);
+
   useEffect(() => {
-    void loadSnapshot();
+    if (!initialSnapshot) {
+      void loadSnapshot();
+    }
+    if (restoreState?.activePeekTabId !== null && restoreState?.activePeekTabId !== undefined) {
+      scheduleAutoGhost();
+    }
     const timer = window.setTimeout(() => {
       if (
         settings.showSearchBar &&
@@ -166,6 +254,9 @@ export function SwitcherApp({
       if (peekTimerRef.current !== null) {
         window.clearTimeout(peekTimerRef.current);
       }
+      if (ghostTimerRef.current !== null) {
+        window.clearTimeout(ghostTimerRef.current);
+      }
     };
   }, []);
 
@@ -179,12 +270,56 @@ export function SwitcherApp({
   const schedulePeekTab = useCallback(
     (tab: TabItem, delayMs: number) => {
       cancelPendingPeek();
+      if (tab.id === lastPeekedTabIdRef.current) {
+        if (isOverlayPeek) scheduleAutoGhost();
+        return;
+      }
       if (settings.peekSkipDiscarded && tab.discarded) {
+        wakeFromGhost();
         setPeekBanner({ kind: 'skipped-discarded', tab });
         return;
       }
       peekTimerRef.current = window.setTimeout(() => {
         peekTimerRef.current = null;
+        if (isOverlayPeek) {
+          const state: OverlayPeekState = {
+            viewMode,
+            groupLayout,
+            domainGranularity,
+            selectedSectionId,
+            query,
+            selectedIndex,
+            collapsedSections,
+            sidebarScrollTop: sidebarScrollRef.current?.scrollTop ?? 0,
+            listScrollTop: listScrollRef.current?.scrollTop ?? 0,
+            activePeekTabId: tab.id,
+            dock: settings.peekDock,
+          };
+          void sendRuntimeMessage<OverlayPeekTransferResult>({
+            type: 'PEEK_OVERLAY_TAB',
+            tabId: tab.id,
+            windowId: tab.windowId,
+            state,
+          })
+            .then((res) => {
+              if (!res.ok) {
+                wakeFromGhost();
+                if (res.reason === 'restricted') {
+                  setPeekBanner({ kind: 'skipped-restricted', tab });
+                } else if (res.reason === 'cross-window') {
+                  setPeekBanner({ kind: 'skipped-cross-window', tab });
+                }
+                return;
+              }
+              lastPeekedTabIdRef.current = tab.id;
+              setPeekBanner({ kind: 'peeking', tab });
+              scheduleAutoGhost();
+            })
+            .catch(() => {});
+          return;
+        }
+
+        lastPeekedTabIdRef.current = tab.id;
         setPeekBanner({ kind: 'peeking', tab });
         void sendRuntimeMessage({
           type: 'PEEK_TAB',
@@ -193,7 +328,21 @@ export function SwitcherApp({
         }).catch(() => {});
       }, delayMs);
     },
-    [cancelPendingPeek, settings.peekSkipDiscarded],
+    [
+      cancelPendingPeek,
+      isOverlayPeek,
+      settings.peekSkipDiscarded,
+      settings.peekDock,
+      viewMode,
+      groupLayout,
+      domainGranularity,
+      selectedSectionId,
+      query,
+      selectedIndex,
+      collapsedSections,
+      scheduleAutoGhost,
+      wakeFromGhost,
+    ],
   );
 
   const handleRowHoverEnter = useCallback(
@@ -209,6 +358,29 @@ export function SwitcherApp({
       cancelPendingPeek();
     }
   }, [peekMode, cancelPendingPeek]);
+
+  const handlePanelMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isOverlayPeek) return;
+      const current = { x: e.clientX, y: e.clientY };
+      if (ghostActiveRef.current) {
+        if (
+          !ghostOriginPointerRef.current ||
+          hasPointerMovedBeyondThreshold(ghostOriginPointerRef.current, current, 10)
+        ) {
+          wakeFromGhost();
+        }
+      } else if (
+        ghostTimerRef.current !== null &&
+        lastPointerRef.current &&
+        hasPointerMovedBeyondThreshold(lastPointerRef.current, current, 10)
+      ) {
+        scheduleAutoGhost();
+      }
+      lastPointerRef.current = current;
+    },
+    [isOverlayPeek, wakeFromGhost, scheduleAutoGhost],
+  );
 
   const cancelSidebarHover = useCallback(() => {
     if (hoverTimerRef.current !== null) {
@@ -301,7 +473,7 @@ export function SwitcherApp({
     return out;
   }, [displayedSections, collapsedSections, isSearching]);
 
-  const initialSelectedRef = useRef(false);
+  const initialSelectedRef = useRef(Boolean(restoreState));
   useEffect(() => {
     if (!snapshot || initialSelectedRef.current || visibleTabs.length === 0) return;
     initialSelectedRef.current = true;
@@ -635,7 +807,9 @@ export function SwitcherApp({
       : settings.panelSize === 'wide'
         ? 'min(760px, calc(100vh - 48px))'
         : 'min(640px, calc(100vh - 56px))';
-  const overlayWidth = computeOverlayWidth(isGroupedView, groupLayout, settings.panelSize);
+  const overlayWidth = isOverlayPeek
+    ? computePeekOverlayWidth(isGroupedView, groupLayout, settings.panelSize)
+    : computeOverlayWidth(isGroupedView, groupLayout, settings.panelSize);
   const sidebarWidthPx =
     hostMode === 'popup'
       ? Math.min(settings.sidebarWidth, 190)
@@ -647,6 +821,12 @@ export function SwitcherApp({
     if (peekBanner.kind === 'skipped-discarded') {
       return t('peekStatusSkippedDiscarded', peekBanner.tab.title);
     }
+    if (peekBanner.kind === 'skipped-restricted') {
+      return t('peekStatusSkippedRestricted', peekBanner.tab.title);
+    }
+    if (peekBanner.kind === 'skipped-cross-window') {
+      return t('peekStatusSkippedCrossWindow', peekBanner.tab.title);
+    }
     if (peekBanner.kind === 'peeking') {
       const label =
         multiWindow && peekBanner.tab.windowId !== snapshot?.currentWindowId
@@ -656,6 +836,11 @@ export function SwitcherApp({
     }
     return t('peekBannerHint');
   })();
+
+  const isSkippedBanner =
+    peekBanner.kind === 'skipped-discarded' ||
+    peekBanner.kind === 'skipped-restricted' ||
+    peekBanner.kind === 'skipped-cross-window';
 
   rowRefs.current = [];
   let runningFlatIndex = 0;
@@ -762,6 +947,7 @@ export function SwitcherApp({
 
   const renderMruRows = () => (
     <div
+      ref={listScrollRef}
       class="et-scroll h-full min-h-0 flex-1 overflow-y-auto px-[9px] py-[7px]"
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--et-row-gap)' }}
     >
@@ -818,12 +1004,17 @@ export function SwitcherApp({
       data-accent={settings.accentColor}
       data-glass={settings.glassStyle}
       data-density={settings.density}
+      data-peek-opacity={isOverlayPeek ? settings.peekOpacity : undefined}
+      data-ghost={isOverlayPeek && ghostActive ? 'true' : 'false'}
+      onMouseMove={handlePanelMouseMove}
+      onWheel={wakeFromGhost}
+      onKeyDown={wakeFromGhost}
       style={
         hostMode === 'overlay'
           ? {
               width: overlayWidth,
               height: overlayHeight,
-              maxWidth: '94vw',
+              maxWidth: isOverlayPeek ? 'min(660px, 92vw)' : '94vw',
               maxHeight: 'calc(100vh - 48px)',
             }
           : undefined
@@ -837,8 +1028,8 @@ export function SwitcherApp({
       {/* Live Peek dynamic status bar + one-click restore */}
       {peekMode && (
         <div
-          class={`shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[5px] text-[11px] font-medium ${
-            peekBanner.kind === 'skipped-discarded'
+          class={`et-ghost-fade shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[5px] text-[11px] font-medium ${
+            isSkippedBanner
               ? 'bg-[var(--et-surface-subtle)] text-[var(--et-text-muted)]'
               : 'bg-[var(--et-accent-fill)] text-[var(--et-accent)]'
           }`}
@@ -846,9 +1037,7 @@ export function SwitcherApp({
           <div class="flex min-w-0 flex-1 items-center gap-[6px]">
             <span
               class={`h-[6px] w-[6px] shrink-0 rounded-full ${
-                peekBanner.kind === 'skipped-discarded'
-                  ? 'bg-[var(--et-text-faint)]'
-                  : 'bg-[var(--et-accent)]'
+                isSkippedBanner ? 'bg-[var(--et-text-faint)]' : 'bg-[var(--et-accent)]'
               }`}
             />
             <span class="truncate" title={peekBannerText}>
@@ -877,7 +1066,7 @@ export function SwitcherApp({
 
       {/* Search bar (optional via settings) */}
       {settings.showSearchBar && (
-        <div class="shrink-0 flex items-center gap-[10px] border-b border-[var(--et-divider)] px-[14px] py-[11px]">
+        <div class="et-ghost-fade shrink-0 flex items-center gap-[10px] border-b border-[var(--et-divider)] px-[14px] py-[11px]">
           <svg
             width="16"
             height="16"
@@ -923,7 +1112,7 @@ export function SwitcherApp({
       )}
 
       {/* View switcher, layout switcher & domain auto-group bar */}
-      <div class="shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[7px]">
+      <div class="et-ghost-fade shrink-0 flex items-center justify-between gap-[8px] border-b border-[var(--et-divider)] px-[12px] py-[7px]">
         <div class="flex items-center gap-[2px] rounded-[8px] bg-[var(--et-surface-subtle)] p-[2.5px]">
           {VIEW_MODES.map((mode) => (
             <button
@@ -1137,9 +1326,10 @@ export function SwitcherApp({
         /* Scheme B: Roomy left group directory + right tab cards */
         <div class="flex min-h-0 flex-1 overflow-hidden">
           <aside
+            ref={sidebarScrollRef}
             style={{ width: `${sidebarWidthPx}px` }}
             onMouseLeave={cancelSidebarHover}
-            class="et-scroll h-full min-h-0 shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
+            class="et-ghost-fade et-scroll h-full min-h-0 shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
           >
             <button
               type="button"
@@ -1204,6 +1394,7 @@ export function SwitcherApp({
           </aside>
 
           <div
+            ref={listScrollRef}
             role="listbox"
             class="et-scroll h-full min-h-0 flex-1 min-w-0 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
           >
@@ -1213,6 +1404,7 @@ export function SwitcherApp({
       ) : groupLayout === 'grid' ? (
         /* Scheme C: Multi-column bento group card wall */
         <div
+          ref={listScrollRef}
           role="listbox"
           class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[12px]"
         >
@@ -1231,6 +1423,7 @@ export function SwitcherApp({
       ) : (
         /* Scheme A & D: Vertical independent color-bar group cards */
         <div
+          ref={listScrollRef}
           role="listbox"
           class="et-scroll h-full min-h-0 flex-1 overflow-y-auto p-[10px] flex flex-col gap-[10px]"
         >
@@ -1239,7 +1432,7 @@ export function SwitcherApp({
       )}
 
       {/* Footer keyboard hints */}
-      <div class="shrink-0 flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[13px] py-[7px] text-[10px] text-[var(--et-text-faint)]">
+      <div class="et-ghost-fade shrink-0 flex items-center justify-between gap-[8px] border-t border-[var(--et-divider)] px-[13px] py-[7px] text-[10px] text-[var(--et-text-faint)]">
         <div class="flex items-center gap-[12px]">
           <span class="inline-flex items-center gap-[4px]">
             <kbd class="et-kbd">↑↓</kbd>

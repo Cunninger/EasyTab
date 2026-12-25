@@ -6,6 +6,7 @@ import {
   serializeSettings,
 } from '../../core/defaults';
 import { t } from '../../core/i18n';
+import { getOverlayDockAlignment } from '../../core/peek';
 import type {
   AccentColorMode,
   ContentMessage,
@@ -14,11 +15,14 @@ import type {
   EasyTabSettings,
   GlassStyleMode,
   GroupLayoutMode,
+  OverlayPeekState,
   PanelSizeMode,
   PeekDelayMode,
   PeekDockMode,
+  PeekOpacityMode,
   PresentationMode,
   PreviewTriggerMode,
+  SwitcherSnapshot,
   TabScope,
   ThemeMode,
   TriggerMode,
@@ -209,6 +213,15 @@ function OptionsApp() {
   const [toast, setToast] = useState<string | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [overlayStep, setOverlayStep] = useState(0);
+  const [overlayPeek, setOverlayPeek] = useState(false);
+  const [overlayDock, setOverlayDock] = useState<PeekDockMode>('left');
+  const [overlayRestoreState, setOverlayRestoreState] = useState<OverlayPeekState | undefined>(
+    undefined,
+  );
+  const [overlayInitialSnapshot, setOverlayInitialSnapshot] = useState<
+    SwitcherSnapshot | undefined
+  >(undefined);
+  const [overlayMountKey, setOverlayMountKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const resolvedTheme = useResolvedTheme(settings.theme);
@@ -235,7 +248,7 @@ function OptionsApp() {
     });
   }, []);
 
-  // Native centered overlay inside EasyTab's own options page (no content script needed)
+  // Native overlay inside EasyTab's own options page (no content script needed)
   useEffect(() => {
     if (typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
     const handleRuntimeMessage = (
@@ -243,12 +256,28 @@ function OptionsApp() {
       _sender: chrome.runtime.MessageSender,
       sendResponse: (response: { ok: boolean }) => void,
     ) => {
-      if (message?.type !== 'OPEN_OR_STEP_OVERLAY') return false;
+      if (!message || typeof message.type !== 'string') return false;
+      if (message.type === 'CLOSE_OVERLAY') {
+        setOverlayOpen(false);
+        setOverlayPeek(false);
+        setOverlayRestoreState(undefined);
+        setOverlayInitialSnapshot(undefined);
+        refreshSettings();
+        sendResponse({ ok: true });
+        return false;
+      }
+      if (message.type !== 'OPEN_OR_STEP_OVERLAY') return false;
+      const nextPeek = Boolean(message.peekOverlay);
+      setOverlayPeek(nextPeek);
+      setOverlayDock(message.dock ?? 'left');
+      setOverlayRestoreState(message.restoreState);
+      setOverlayInitialSnapshot(message.initialSnapshot);
       setOverlayOpen((prevOpen) => {
-        if (prevOpen) {
+        if (prevOpen && !message.restoreState) {
           setOverlayStep((s) => s + 1);
         } else {
           setOverlayStep(0);
+          setOverlayMountKey((k) => k + 1);
         }
         return true;
       });
@@ -259,12 +288,26 @@ function OptionsApp() {
     return () => {
       chrome.runtime.onMessage.removeListener(handleRuntimeMessage);
     };
-  }, []);
-
-  const closeOverlay = useCallback(() => {
-    setOverlayOpen(false);
-    refreshSettings();
   }, [refreshSettings]);
+
+  const closeOverlay = useCallback(
+    (reason?: 'confirm' | 'cancel' | 'backdrop') => {
+      const wasPeek = overlayPeek;
+      setOverlayOpen(false);
+      setOverlayPeek(false);
+      setOverlayRestoreState(undefined);
+      setOverlayInitialSnapshot(undefined);
+      if (wasPeek) {
+        if (reason === 'cancel') {
+          void sendRuntimeMessage({ type: 'CANCEL_OVERLAY_PEEK' }).catch(() => {});
+        } else if (reason === 'backdrop') {
+          void sendRuntimeMessage({ type: 'CONFIRM_OVERLAY_PEEK' }).catch(() => {});
+        }
+      }
+      refreshSettings();
+    },
+    [overlayPeek, refreshSettings],
+  );
 
   const handleExport = useCallback(() => {
     const json = serializeSettings(settings);
@@ -399,7 +442,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.8.0'}
+                  : '0.9.0'}
               </div>
             </div>
           </div>
@@ -859,6 +902,30 @@ function OptionsApp() {
                       />
                     </SettingRow>
 
+                    <SettingRow label={t('optPeekOpacity')} description={t('optPeekOpacityDesc')}>
+                      <SegmentedControl<PeekOpacityMode>
+                        ariaLabel={t('optPeekOpacity')}
+                        value={settings.peekOpacity}
+                        onChange={(v) => void update('peekOpacity', v)}
+                        options={[
+                          { value: 'standard', label: t('optPeekOpacityStandard') },
+                          { value: 'sheer', label: t('optPeekOpacitySheer') },
+                          { value: 'ultra', label: t('optPeekOpacityUltra') },
+                        ]}
+                      />
+                    </SettingRow>
+
+                    <SettingRow
+                      label={t('optPeekAutoGhost')}
+                      description={t('optPeekAutoGhostDesc')}
+                    >
+                      <Toggle
+                        checked={settings.peekAutoGhost}
+                        onChange={(v) => void update('peekAutoGhost', v)}
+                        label={t('optPeekAutoGhost')}
+                      />
+                    </SettingRow>
+
                     <SettingRow
                       label={t('optPeekSkipDiscarded')}
                       description={t('optPeekSkipDiscardedDesc')}
@@ -885,19 +952,23 @@ function OptionsApp() {
             zIndex: 2147483647,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            padding: '24px 16px',
-            backgroundColor: 'rgba(0, 0, 0, 0.18)',
+            justifyContent: overlayPeek ? getOverlayDockAlignment(overlayDock) : 'center',
+            padding: overlayPeek ? '24px 24px' : '24px 16px',
+            backgroundColor: overlayPeek ? 'transparent' : 'rgba(0, 0, 0, 0.18)',
           }}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
-              closeOverlay();
+              closeOverlay(overlayPeek ? 'backdrop' : 'cancel');
             }
           }}
         >
           <SwitcherApp
+            key={overlayMountKey}
             hostMode="overlay"
+            peekMode={overlayPeek}
             stepSignal={overlayStep}
+            restoreState={overlayRestoreState}
+            initialSnapshot={overlayInitialSnapshot}
             onRequestClose={closeOverlay}
           />
         </div>

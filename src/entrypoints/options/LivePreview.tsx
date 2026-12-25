@@ -234,6 +234,7 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
         data-accent={settings.accentColor}
         data-glass={settings.glassStyle}
         data-density={settings.density}
+        data-peek-opacity={showPeekMock ? settings.peekOpacity : undefined}
         class="et-root et-glass w-full max-w-[560px] rounded-[13px] overflow-hidden"
         aria-hidden="true"
       >

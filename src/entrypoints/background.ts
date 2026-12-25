@@ -22,6 +22,7 @@ import type {
   DomainAutoGroupResult,
   DomainGranularity,
   EasyTabSettings,
+  OverlayPeekTransferResult,
   RuntimeMessage,
   RuntimeResponse,
   SwitcherSnapshot,
@@ -42,10 +43,19 @@ interface PeekSession {
   openedAt: number;
 }
 
+interface OverlayPeekSession {
+  originWindowId: number;
+  originTabId: number;
+  currentTabId: number;
+  switching: boolean;
+  transferSeq: number;
+}
+
 let mruCache: number[] | null = null;
 let mruLoadPromise: Promise<number[]> | null = null;
 let fallbackWindowId: number | null = null;
 let peekSession: PeekSession | null = null;
+let overlayPeekSession: OverlayPeekSession | null = null;
 let peekBoundsTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function readSavedPeekBounds(): Promise<SavedPeekBounds | null> {
@@ -261,7 +271,10 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
   });
 
   const effectiveOverrideWindowId =
-    overrideWindowId ?? peekSession?.originWindowId ?? undefined;
+    overrideWindowId ??
+    peekSession?.originWindowId ??
+    overlayPeekSession?.originWindowId ??
+    undefined;
 
   const focusedWindow =
     (effectiveOverrideWindowId !== undefined &&
@@ -282,7 +295,9 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
   const activeTabId =
     peekSession && !peekSession.confirmed && peekSession.originTabId !== null
       ? peekSession.originTabId
-      : (activeTabInCurrent?.id ?? null);
+      : overlayPeekSession
+        ? overlayPeekSession.originTabId
+        : (activeTabInCurrent?.id ?? null);
 
   const reconciledMru = reconcileMru(
     mruOrder,
@@ -442,9 +457,79 @@ function isOwnOptionsUrl(rawUrl: string | undefined): boolean {
   }
 }
 
+async function mountOverlayOnTab(
+  tabId: number,
+  payload: ContentMessage,
+  ownOptions: boolean,
+): Promise<boolean> {
+  let delivered = await sendOverlayMessageWithTimeout(tabId, payload, ownOptions ? 350 : 180);
+  if (!delivered && !ownOptions) {
+    // Dynamically inject into pre-existing tabs that were open before extension load/reload
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ['content-scripts/content.js'],
+      });
+      delivered = await sendOverlayMessageWithTimeout(tabId, payload, 350);
+    } catch {
+      delivered = false;
+    }
+  }
+  return delivered;
+}
+
+async function closeOverlayOnTab(tabId: number): Promise<void> {
+  try {
+    await sendOverlayMessageWithTimeout(tabId, { type: 'CLOSE_OVERLAY' }, 120);
+  } catch {
+    // Tab may already be closed or restricted
+  }
+}
+
 async function handleToggleCommand(): Promise<void> {
   const settings = await readSettings();
   if (settings.previewMode === 'peek') {
+    const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const url = activeTab ? activeTab.url || activeTab.pendingUrl : undefined;
+    const ownOptions = isOwnOptionsUrl(url);
+    const injectable =
+      Boolean(activeTab) &&
+      typeof activeTab?.id === 'number' &&
+      typeof activeTab.windowId === 'number' &&
+      (ownOptions || !isRestrictedUrl(url));
+
+    if (injectable && activeTab && typeof activeTab.id === 'number' && typeof activeTab.windowId === 'number') {
+      const [snapshot, shortcut] = await Promise.all([
+        buildSnapshot(activeTab.windowId),
+        getActiveShortcut(),
+      ]);
+      const hadSession = overlayPeekSession !== null;
+      if (!hadSession || overlayPeekSession?.currentTabId !== activeTab.id) {
+        if (overlayPeekSession && overlayPeekSession.currentTabId !== activeTab.id) {
+          void closeOverlayOnTab(overlayPeekSession.currentTabId);
+        }
+        overlayPeekSession = {
+          originWindowId: activeTab.windowId,
+          originTabId: activeTab.id,
+          currentTabId: activeTab.id,
+          switching: false,
+          transferSeq: 0,
+        };
+      }
+      const payload: ContentMessage = {
+        type: 'OPEN_OR_STEP_OVERLAY',
+        triggerMode: settings.triggerMode,
+        shortcut: shortcut || DEFAULT_SHORTCUT,
+        peekOverlay: true,
+        dock: settings.peekDock,
+        initialSnapshot: snapshot,
+      };
+      const delivered = await mountOverlayOnTab(activeTab.id, payload, ownOptions);
+      if (delivered) return;
+      overlayPeekSession = null;
+    }
+
+    // Fallback to docked popup window on chrome://, Web Store, or uninjectable tabs
     await openPeekWindow(settings);
     return;
   }
@@ -473,23 +558,7 @@ async function handleToggleCommand(): Promise<void> {
     shortcut: shortcut || DEFAULT_SHORTCUT,
   };
 
-  let delivered = await sendOverlayMessageWithTimeout(
-    activeTab.id,
-    payload,
-    ownOptions ? 350 : 180,
-  );
-  if (!delivered && !ownOptions) {
-    // Dynamically inject into pre-existing tabs that were open before extension load/reload
-    try {
-      await chrome.scripting.executeScript({
-        target: { tabId: activeTab.id },
-        files: ['content-scripts/content.js'],
-      });
-      delivered = await sendOverlayMessageWithTimeout(activeTab.id, payload, 350);
-    } catch {
-      delivered = false;
-    }
-  }
+  const delivered = await mountOverlayOnTab(activeTab.id, payload, ownOptions);
   if (!delivered) {
     await openFallbackPopup();
   }
@@ -578,7 +647,105 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
       return true;
     }
 
+    case 'PEEK_OVERLAY_TAB': {
+      const session = overlayPeekSession;
+      if (!session) {
+        return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+      }
+      if (message.windowId !== session.originWindowId) {
+        return { ok: false, reason: 'cross-window' } satisfies OverlayPeekTransferResult;
+      }
+      if (message.tabId === session.currentTabId) {
+        return { ok: true, transferred: false } satisfies OverlayPeekTransferResult;
+      }
+
+      let targetTab: chrome.tabs.Tab;
+      try {
+        targetTab = await chrome.tabs.get(message.tabId);
+      } catch {
+        return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+      }
+
+      const targetUrl = targetTab.url || targetTab.pendingUrl;
+      const ownOptions = isOwnOptionsUrl(targetUrl);
+      if (!ownOptions && isRestrictedUrl(targetUrl)) {
+        return { ok: false, reason: 'restricted' } satisfies OverlayPeekTransferResult;
+      }
+
+      const seq = ++session.transferSeq;
+      const snapshot = await buildSnapshot(session.originWindowId);
+      const payload: ContentMessage = {
+        type: 'OPEN_OR_STEP_OVERLAY',
+        triggerMode: snapshot.settings.triggerMode,
+        shortcut: snapshot.shortcut || DEFAULT_SHORTCUT,
+        peekOverlay: true,
+        dock: message.state.dock,
+        restoreState: { ...message.state, activePeekTabId: message.tabId },
+        initialSnapshot: snapshot,
+      };
+
+      const mounted = await mountOverlayOnTab(message.tabId, payload, ownOptions);
+      if (!overlayPeekSession || overlayPeekSession.transferSeq !== seq) {
+        if (mounted && overlayPeekSession?.currentTabId !== message.tabId) {
+          void closeOverlayOnTab(message.tabId);
+        }
+        return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+      }
+      if (!mounted) {
+        return { ok: false, reason: 'restricted' } satisfies OverlayPeekTransferResult;
+      }
+
+      const prevTabId = overlayPeekSession.currentTabId;
+      overlayPeekSession.switching = true;
+      overlayPeekSession.currentTabId = message.tabId;
+      try {
+        await chrome.tabs.update(message.tabId, { active: true });
+      } catch {
+        overlayPeekSession.switching = false;
+        overlayPeekSession.currentTabId = prevTabId;
+        void closeOverlayOnTab(message.tabId);
+        return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+      }
+      overlayPeekSession.switching = false;
+      if (prevTabId !== message.tabId) {
+        void closeOverlayOnTab(prevTabId);
+      }
+      return { ok: true, transferred: true } satisfies OverlayPeekTransferResult;
+    }
+
+    case 'CANCEL_OVERLAY_PEEK': {
+      const session = overlayPeekSession;
+      if (session) {
+        overlayPeekSession = null;
+        await closeOverlayOnTab(session.currentTabId);
+        if (session.currentTabId !== session.originTabId) {
+          try {
+            await chrome.tabs.update(session.originTabId, { active: true });
+          } catch {
+            // Origin tab may already be closed
+          }
+        }
+      }
+      return true;
+    }
+
+    case 'CONFIRM_OVERLAY_PEEK': {
+      const session = overlayPeekSession;
+      if (session) {
+        overlayPeekSession = null;
+        await closeOverlayOnTab(session.currentTabId);
+        const current = await ensureMruLoaded();
+        await persistMru(recordTabActivation(current, session.currentTabId));
+      }
+      return true;
+    }
+
     case 'ACTIVATE_TAB': {
+      if (overlayPeekSession) {
+        const overlaySession = overlayPeekSession;
+        overlayPeekSession = null;
+        await closeOverlayOnTab(overlaySession.currentTabId);
+      }
       const session = peekSession;
       if (session) {
         session.confirmed = true;
@@ -725,6 +892,12 @@ export default defineBackground(() => {
 
   chrome.tabs.onActivated.addListener(({ tabId }) => {
     if (peekSession && !peekSession.confirmed) return;
+    if (overlayPeekSession) {
+      if (overlayPeekSession.switching || tabId === overlayPeekSession.currentTabId) return;
+      const stale = overlayPeekSession;
+      overlayPeekSession = null;
+      void closeOverlayOnTab(stale.currentTabId);
+    }
     void (async () => {
       const current = await ensureMruLoaded();
       await persistMru(recordTabActivation(current, tabId));

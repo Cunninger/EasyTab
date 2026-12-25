@@ -496,7 +496,7 @@
     "message": "Live peek preview"
   },
   "optEnableLivePeekDesc": {
-    "message": "Opens a docked floating switcher that previews the real webpage behind on hover (Esc restores original tab); turn off for the centered overlay."
+    "message": "Uses a frameless translucent follow-tab overlay on webpages to preview live tabs behind (auto-falls back to a popup window on restricted pages); turn off for the centered overlay."
   },
   "optPreviewTrigger": {
     "message": "Peek trigger"
@@ -514,7 +514,7 @@
     "message": "Window dock position"
   },
   "optPeekDockDesc": {
-    "message": "Dock the floating switcher on the left or right, or remember your last dragged position and size."
+    "message": "Dock the switcher on the left or right; on fallback popup windows, Remember saves your last dragged position and size."
   },
   "optPeekDockLeft": {
     "message": "Left"
@@ -562,6 +562,43 @@
   },
   "peekStatusSkippedDiscarded": {
     "message": "Skipped sleeping tab: $1 (click to load)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optPeekOpacity": {
+    "message": "Overlay transparency"
+  },
+  "optPeekOpacityDesc": {
+    "message": "Adjust base transparency of the translucent Live Peek overlay (fallback popup windows stay opaque)."
+  },
+  "optPeekOpacityStandard": {
+    "message": "Clear"
+  },
+  "optPeekOpacitySheer": {
+    "message": "Sheer"
+  },
+  "optPeekOpacityUltra": {
+    "message": "Ultra"
+  },
+  "optPeekAutoGhost": {
+    "message": "Auto-ghost on hover"
+  },
+  "optPeekAutoGhostDesc": {
+    "message": "Stay crisp while browsing, gently fade the panel when resting on a tab to reveal the page behind, and snap back on movement."
+  },
+  "peekStatusSkippedRestricted": {
+    "message": "Restricted page: $1 (click to switch)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "peekStatusSkippedCrossWindow": {
+    "message": "Other window: $1 (click to switch)",
     "placeholders": {
       "1": {
         "content": "$1"

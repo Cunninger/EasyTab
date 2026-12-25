@@ -1,7 +1,9 @@
 import { render } from 'preact';
 import { createShadowRootUi, type ShadowRootContentScriptUi } from 'wxt/utils/content-script-ui/shadow-root';
+import { getOverlayDockAlignment } from '../core/peek';
 import { canElementScrollInDirection, hasScrollableOverflow } from '../core/scroll';
-import type { ContentMessage } from '../core/types';
+import type { ContentMessage, OverlayPeekState, PeekDockMode, SwitcherSnapshot } from '../core/types';
+import { sendRuntimeMessage } from '../ui/api';
 import { SwitcherApp } from '../ui/components/SwitcherApp';
 import '../ui/styles.css';
 
@@ -11,6 +13,11 @@ interface OverlayState {
   stepSignal: number;
   container: HTMLElement | null;
   cleanupListeners: (() => void) | null;
+  peekOverlay: boolean;
+  dock: PeekDockMode;
+  restoreState: OverlayPeekState | undefined;
+  initialSnapshot: SwitcherSnapshot | undefined;
+  mountKey: number;
 }
 
 function findScrollContainer(
@@ -44,6 +51,11 @@ export default defineContentScript({
       stepSignal: 0,
       container: null,
       cleanupListeners: null,
+      peekOverlay: false,
+      dock: 'left',
+      restoreState: undefined,
+      initialSnapshot: undefined,
+      mountKey: 0,
     };
 
     const closeOverlay = () => {
@@ -57,10 +69,26 @@ export default defineContentScript({
       state.ui = null;
       state.container = null;
       state.mounted = false;
+      state.peekOverlay = false;
+      state.restoreState = undefined;
+      state.initialSnapshot = undefined;
+    };
+
+    const handleRequestClose = (reason?: 'confirm' | 'cancel' | 'backdrop') => {
+      const wasPeek = state.peekOverlay;
+      closeOverlay();
+      if (wasPeek) {
+        if (reason === 'cancel') {
+          void sendRuntimeMessage({ type: 'CANCEL_OVERLAY_PEEK' }).catch(() => {});
+        } else if (reason === 'backdrop') {
+          void sendRuntimeMessage({ type: 'CONFIRM_OVERLAY_PEEK' }).catch(() => {});
+        }
+      }
     };
 
     const renderIntoContainer = () => {
       if (!state.container) return;
+      const isPeek = state.peekOverlay;
       render(
         <div
           style={{
@@ -68,36 +96,60 @@ export default defineContentScript({
             inset: '0',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            padding: '24px 16px',
-            backgroundColor: 'rgba(0, 0, 0, 0.14)',
+            justifyContent: isPeek ? getOverlayDockAlignment(state.dock) : 'center',
+            padding: isPeek ? '24px 24px' : '24px 16px',
+            backgroundColor: isPeek ? 'transparent' : 'rgba(0, 0, 0, 0.14)',
             pointerEvents: 'auto',
             overscrollBehavior: 'contain',
           }}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
-              closeOverlay();
+              handleRequestClose(isPeek ? 'backdrop' : 'cancel');
             }
           }}
         >
           <SwitcherApp
+            key={state.mountKey}
             hostMode="overlay"
+            peekMode={isPeek}
             stepSignal={state.stepSignal}
-            onRequestClose={closeOverlay}
+            restoreState={state.restoreState}
+            initialSnapshot={state.initialSnapshot}
+            onRequestClose={handleRequestClose}
           />
         </div>,
         state.container,
       );
     };
 
-    const openOrStepOverlay = async () => {
+    const openOrStepOverlay = async (
+      message: Extract<ContentMessage, { type: 'OPEN_OR_STEP_OVERLAY' }>,
+    ) => {
+      const nextPeek = Boolean(message.peekOverlay);
+      const nextDock: PeekDockMode = message.dock ?? 'left';
+
       if (state.mounted && state.container) {
-        state.stepSignal += 1;
+        if (message.restoreState) {
+          // Follow-tab transfer onto an already-initialized tab
+          state.peekOverlay = nextPeek;
+          state.dock = nextDock;
+          state.restoreState = message.restoreState;
+          state.initialSnapshot = message.initialSnapshot;
+          state.mountKey += 1;
+        } else {
+          state.stepSignal += 1;
+        }
         renderIntoContainer();
         return;
       }
 
       state.stepSignal = 0;
+      state.peekOverlay = nextPeek;
+      state.dock = nextDock;
+      state.restoreState = message.restoreState;
+      state.initialSnapshot = message.initialSnapshot;
+      state.mountKey += 1;
+
       state.ui = await createShadowRootUi(ctx, {
         name: 'easytab-switcher',
         position: 'overlay',
@@ -152,8 +204,14 @@ export default defineContentScript({
     };
 
     chrome.runtime.onMessage.addListener((message: ContentMessage, _sender, sendResponse) => {
-      if (message?.type !== 'OPEN_OR_STEP_OVERLAY') return false;
-      void openOrStepOverlay()
+      if (!message || typeof message.type !== 'string') return false;
+      if (message.type === 'CLOSE_OVERLAY') {
+        closeOverlay();
+        sendResponse({ ok: true });
+        return false;
+      }
+      if (message.type !== 'OPEN_OR_STEP_OVERLAY') return false;
+      void openOrStepOverlay(message)
         .then(() => sendResponse({ ok: true }))
         .catch(() => sendResponse({ ok: false }));
       return true;
