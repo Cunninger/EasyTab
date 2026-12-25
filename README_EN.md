@@ -45,10 +45,10 @@ With 30+ tabs open across multiple Chrome windows, tab titles collapse into tiny
 - **Dual trigger modes & universal fallback**
   - Choose between **Toggle & Filter** or **Hold & Release (AltTab feel)**.
   - **On-demand script injection** works immediately on already-open tabs without reloading; automatically falls back to a toolbar popup or compact standalone window on `chrome://` and Web Store pages.
-- **Live Peek & thumbnail preview (4 configurable modes)**
-  - Defaults to **Live Peek**: pressing `⌥Q` docks a compact floating switcher on the left of your Chrome window so hovering any tab previews the **real live webpage right behind it**. Pressing `Esc` or closing snaps cleanly back to your original tab (without polluting MRU order); clicking / `Enter` commits.
-  - Also supports **Floating preview card** (outside the overlay panel), **Fixed right preview pane**, or **Off**, with configurable **Hover only** / **Hover & keyboard** triggers.
-  - Card & pane modes lazily capture active visited tabs (`480×300` JPEG, LRU cache of up to 50 entries in `chrome.storage.session`, skipping incognito and restricted pages) with a **Rich Site Card** fallback for cold tabs.
+- **Live Peek preview (on/off toggle)**
+  - Enabled by default: pressing `⌥Q` docks a compact floating switcher beside your Chrome window so hovering any tab previews the **real live webpage right behind it**. A dynamic status bar shows the active peeked tab with a one-click **Restore** button, and pressing `Esc` or closing restores your original tab without polluting MRU order.
+  - Configurable **Left / Right / Remember bounds** docking, **3 hover speeds (60 / 120 / 220ms)**, **Hover-only / Hover & keyboard** trigger, and **Skip sleeping tabs** (prevents Memory Saver reloads on sweep).
+  - Turn off anytime to return to the minimal centered frosted-glass overlay.
 - **Full-tab Settings Workbench with Live Preview**
   macOS-inspired settings UI featuring a minimal sidebar, segmented controls, numeric steppers, beveled shortcut keycaps, and a **live interactive preview** with **6 accent colors**, **3 surface materials (Frosted / Crystal / Solid)**, **adjustable panel size & sidebar width**, **subdomain prefix highlighting**, and optional **URL path hints** to tell duplicate-titled tabs apart.
 - **Minimal permissions · 100% local · Bilingual**

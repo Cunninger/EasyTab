@@ -226,41 +226,9 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
   // Scale sidebar preview width gently from setting (180..320 -> 130..186)
   const previewSidebarPx = Math.round(130 + ((settings.sidebarWidth - 180) / 140) * 56);
   const showPeekMock = settings.previewMode === 'peek';
-  const showPaneMock = settings.previewMode === 'pane';
-  const showPopoverMock = settings.previewMode === 'popover';
-
-  const renderPreviewMockContent = () => (
-    <div class="flex flex-col gap-[5px]">
-      <div
-        class="relative w-full overflow-hidden rounded-[6px] border border-[var(--et-card-border)]"
-        style={{
-          aspectRatio: '16 / 10',
-          background:
-            'linear-gradient(135deg, color-mix(in srgb, var(--et-accent) 18%, var(--et-card-bg)), var(--et-card-bg))',
-        }}
-      >
-        <div class="flex h-[12px] items-center gap-[2.5px] border-b border-[var(--et-divider)] px-[5px]">
-          <span class="h-[4px] w-[4px] rounded-full bg-[#ff5f57]" />
-          <span class="h-[4px] w-[4px] rounded-full bg-[#febc2e]" />
-          <span class="h-[4px] w-[4px] rounded-full bg-[#28c840]" />
-        </div>
-        <div class="p-[6px] flex flex-col gap-[3px]">
-          <div class="h-[5px] w-[62%] rounded-full bg-[var(--et-accent)] opacity-35" />
-          <div class="h-[4px] w-[88%] rounded-full bg-[var(--et-text-faint)] opacity-25" />
-          <div class="h-[4px] w-[74%] rounded-full bg-[var(--et-text-faint)] opacity-20" />
-        </div>
-      </div>
-      <div class="truncate text-[9px] font-semibold text-[var(--et-text)]">
-        EasyTab — Pull Requests
-      </div>
-      <div class="truncate text-[8px] text-[var(--et-text-faint)]">
-        github.com/Cunninger/EasyTab
-      </div>
-    </div>
-  );
 
   return (
-    <div class="opt-preview-stage relative">
+    <div class="opt-preview-stage">
       <div
         data-theme={resolvedTheme}
         data-accent={settings.accentColor}
@@ -270,9 +238,14 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
         aria-hidden="true"
       >
         {showPeekMock && (
-          <div class="flex items-center gap-[5px] border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[10px] py-[4px] text-[9px] font-medium text-[var(--et-accent)]">
-            <span class="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--et-accent)]" />
-            <span class="truncate">{t('peekBannerHint')}</span>
+          <div class="flex items-center justify-between gap-[6px] border-b border-[var(--et-divider)] bg-[var(--et-accent-fill)] px-[10px] py-[4px] text-[9px] font-medium text-[var(--et-accent)]">
+            <div class="flex min-w-0 items-center gap-[5px]">
+              <span class="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--et-accent)]" />
+              <span class="truncate">{t('peekBannerHint')}</span>
+            </div>
+            <span class="shrink-0 rounded-[4px] border border-[var(--et-accent-ring)] bg-[var(--et-panel-bg)] px-[5px] py-[0.5px] text-[8px] font-semibold">
+              {t('peekRestoreBtn')}
+            </span>
           </div>
         )}
         {settings.showSearchBar && (
@@ -332,8 +305,6 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
           </div>
         )}
 
-        <div class="flex">
-          <div class="min-w-0 flex-1">
         {!isGrouped ? (
           <div class="flex flex-col p-[7px]" style={{ gap: 'var(--et-row-gap)' }}>
             {demoSections.flatMap((s) => s.rows).map((row) => (
@@ -427,26 +398,7 @@ export function LivePreview({ settings, resolvedTheme }: LivePreviewProps) {
             {demoSections.map((sec) => renderCard(sec, 'left'))}
           </div>
         )}
-          </div>
-          {showPaneMock && (
-            <div class="w-[144px] shrink-0 border-l border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px]">
-              {renderPreviewMockContent()}
-            </div>
-          )}
-        </div>
       </div>
-
-      {showPopoverMock && (
-        <div
-          data-theme={resolvedTheme}
-          data-accent={settings.accentColor}
-          data-glass={settings.glassStyle}
-          class="et-root et-glass pointer-events-none hidden sm:block w-[138px] rounded-[10px] p-[6px] shrink-0 -ml-[18px] mt-[26px] z-10"
-          aria-hidden="true"
-        >
-          {renderPreviewMockContent()}
-        </div>
-      )}
     </div>
   );
 }

@@ -47,13 +47,27 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ sidebarHoverSwitch: false }).sidebarHoverSwitch).toBe(false);
     expect(DEFAULT_SETTINGS.previewMode).toBe('peek');
     expect(DEFAULT_SETTINGS.previewTrigger).toBe('hover');
-    expect(mergeSettings({ previewMode: 'popover' }).previewMode).toBe('popover');
-    expect(mergeSettings({ previewMode: 'pane' }).previewMode).toBe('pane');
+    expect(DEFAULT_SETTINGS.peekDock).toBe('left');
+    expect(DEFAULT_SETTINGS.peekDelay).toBe('balanced');
+    expect(DEFAULT_SETTINGS.peekSkipDiscarded).toBe(true);
     expect(mergeSettings({ previewMode: 'off' }).previewMode).toBe('off');
     expect(mergeSettings({ previewMode: 'peek' }).previewMode).toBe('peek');
+    expect(mergeSettings({ previewMode: 'popover' as unknown as 'peek' }).previewMode).toBe(
+      'peek',
+    );
+    expect(mergeSettings({ previewMode: 'pane' as unknown as 'peek' }).previewMode).toBe('peek');
     expect(mergeSettings({ previewMode: 'invalid' as unknown as 'peek' }).previewMode).toBe(
       'peek',
     );
+    expect(mergeSettings({ peekDock: 'right' }).peekDock).toBe('right');
+    expect(mergeSettings({ peekDock: 'remember' }).peekDock).toBe('remember');
+    expect(mergeSettings({ peekDock: 'center' as unknown as 'left' }).peekDock).toBe('left');
+    expect(mergeSettings({ peekDelay: 'fast' }).peekDelay).toBe('fast');
+    expect(mergeSettings({ peekDelay: 'steady' }).peekDelay).toBe('steady');
+    expect(mergeSettings({ peekDelay: 'slow' as unknown as 'balanced' }).peekDelay).toBe(
+      'balanced',
+    );
+    expect(mergeSettings({ peekSkipDiscarded: false }).peekSkipDiscarded).toBe(false);
     expect(mergeSettings({ previewTrigger: 'hover-and-keyboard' }).previewTrigger).toBe(
       'hover-and-keyboard',
     );
@@ -86,8 +100,11 @@ describe('defaults / mergeSettings', () => {
       accentColor: 'emerald',
       glassStyle: 'crystal',
       showUrlSubtitle: true,
-      previewMode: 'pane',
+      previewMode: 'peek',
       previewTrigger: 'hover-and-keyboard',
+      peekDock: 'right',
+      peekDelay: 'fast',
+      peekSkipDiscarded: false,
     });
     const json = serializeSettings(custom);
     expect(parseImportedSettings(json)).toEqual(custom);

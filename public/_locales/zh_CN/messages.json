@@ -492,32 +492,17 @@
   "optSidebarHoverSwitchDesc": {
     "message": "在左右双栏布局下，鼠标划过左侧域名/分组即自动切换右侧内容，无需点击（内置防误触延迟）。"
   },
-  "optPreviewMode": {
-    "message": "标签页缩略图预览"
-  },
-  "optPreviewModeDesc": {
-    "message": "背后实时窥视会在独立浮窗下实时展示真实网页（Esc 自动还原）；也可选悬浮预览卡或右侧固定预览栏。"
-  },
-  "optPreviewPeek": {
+  "optEnableLivePeek": {
     "message": "背后实时窥视"
   },
-  "peekBannerHint": {
-    "message": "实时窥视中 · 悬停预览背后网页，Esc 自动还原原标签"
-  },
-  "optPreviewOff": {
-    "message": "关闭"
-  },
-  "optPreviewPopover": {
-    "message": "悬浮预览卡"
-  },
-  "optPreviewPane": {
-    "message": "右侧预览栏"
+  "optEnableLivePeekDesc": {
+    "message": "开启后按快捷键在侧边弹出独立浮窗，悬停即实时预览背后真实网页，按 Esc 自动还原；关闭则使用居中毛玻璃浮层。"
   },
   "optPreviewTrigger": {
-    "message": "缩略图触发方式"
+    "message": "窥视触发方式"
   },
   "optPreviewTriggerDesc": {
-    "message": "仅鼠标悬停保持纯键盘切换极致克制；也可同时跟随上下键选中实时预览。"
+    "message": "仅鼠标悬停保持纯键盘切换极致克制；也可同时跟随上下键选中实时窥视。"
   },
   "optPreviewTriggerHover": {
     "message": "仅鼠标悬停"
@@ -525,13 +510,62 @@
   "optPreviewTriggerBoth": {
     "message": "悬停与键盘"
   },
-  "previewNotCaptured": {
-    "message": "切入浏览后自动缓存画面"
+  "optPeekDock": {
+    "message": "浮窗停靠位置"
   },
-  "previewRestrictedHint": {
-    "message": "浏览器受限页面不支持截屏"
+  "optPeekDockDesc": {
+    "message": "选择浮窗默认贴左或贴右停靠；选择「记住位置」会自动保存你上次拖拽的位置和大小。"
   },
-  "previewEmptyHint": {
-    "message": "悬停任意标签页查看画面与完整链接"
+  "optPeekDockLeft": {
+    "message": "左侧停靠"
+  },
+  "optPeekDockRight": {
+    "message": "右侧停靠"
+  },
+  "optPeekDockRemember": {
+    "message": "记住位置"
+  },
+  "optPeekDelay": {
+    "message": "悬停响应速度"
+  },
+  "optPeekDelayDesc": {
+    "message": "调节鼠标悬停多久后切换背后预览，避免快速划过时画面频繁闪动。"
+  },
+  "optPeekDelayFast": {
+    "message": "极速"
+  },
+  "optPeekDelayBalanced": {
+    "message": "均衡"
+  },
+  "optPeekDelaySteady": {
+    "message": "稳健"
+  },
+  "optPeekSkipDiscarded": {
+    "message": "跳过休眠标签页"
+  },
+  "optPeekSkipDiscardedDesc": {
+    "message": "悬停到 Chrome 已休眠的标签页时不自动唤醒重载，仅在点击确认后加载。"
+  },
+  "peekBannerHint": {
+    "message": "实时窥视中 · 悬停预览背后网页，Esc 自动还原原标签"
+  },
+  "peekRestoreBtn": {
+    "message": "还原"
+  },
+  "peekStatusActive": {
+    "message": "正在窥视：$1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "peekStatusSkippedDiscarded": {
+    "message": "已跳过休眠页：$1（点击后加载）",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
   }
 }

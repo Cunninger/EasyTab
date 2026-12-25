@@ -1,4 +1,4 @@
-import type { GroupLayoutMode, PanelSizeMode } from './types';
+import type { GroupLayoutMode, PanelSizeMode, PeekDelayMode, PeekDockMode } from './types';
 
 export interface WindowRectInput {
   left?: number;
@@ -14,10 +14,19 @@ export interface PeekWindowBounds {
   top?: number;
 }
 
+export interface SavedPeekBounds {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export interface PeekBoundsOptions {
   isGroupedView: boolean;
   groupLayout: GroupLayoutMode;
   panelSize: PanelSizeMode;
+  dock?: PeekDockMode;
+  savedBounds?: SavedPeekBounds | null;
 }
 
 export interface RestoreTarget {
@@ -25,10 +34,60 @@ export interface RestoreTarget {
   tabId: number;
 }
 
+export function getPeekHoverDelayMs(mode: PeekDelayMode): number {
+  switch (mode) {
+    case 'fast':
+      return 60;
+    case 'steady':
+      return 220;
+    case 'balanced':
+    default:
+      return 120;
+  }
+}
+
+export function parseSavedPeekBounds(raw: unknown): SavedPeekBounds | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const { left, top, width, height } = obj;
+  if (
+    typeof left !== 'number' ||
+    typeof top !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number' ||
+    !Number.isFinite(left) ||
+    !Number.isFinite(top) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height)
+  ) {
+    return null;
+  }
+  if (width < 360 || height < 360 || width > 2400 || height > 2000) {
+    return null;
+  }
+  return {
+    left: Math.round(left),
+    top: Math.round(top),
+    width: Math.round(width),
+    height: Math.round(height),
+  };
+}
+
 export function computePeekWindowBounds(
   originWindow: WindowRectInput | null | undefined,
   options: PeekBoundsOptions,
 ): PeekWindowBounds {
+  const dock = options.dock ?? 'left';
+
+  if (dock === 'remember' && options.savedBounds) {
+    return {
+      width: options.savedBounds.width,
+      height: options.savedBounds.height,
+      left: options.savedBounds.left,
+      top: options.savedBounds.top,
+    };
+  }
+
   const isSidebar = options.isGroupedView && options.groupLayout === 'sidebar';
 
   const desiredWidth = isSidebar
@@ -59,7 +118,10 @@ export function computePeekWindowBounds(
         ? Math.round(originWindow.width * 0.46)
         : Math.round(originWindow.width * 0.65);
     width = Math.max(420, Math.min(desiredWidth, Math.max(420, maxByOrigin)));
-    height = Math.max(420, Math.min(desiredHeight, Math.max(420, Math.round(originWindow.height - 110))));
+    height = Math.max(
+      420,
+      Math.min(desiredHeight, Math.max(420, Math.round(originWindow.height - 110))),
+    );
   }
 
   let left: number | undefined;
@@ -69,7 +131,11 @@ export function computePeekWindowBounds(
     typeof originWindow.left === 'number' &&
     typeof originWindow.top === 'number'
   ) {
-    left = Math.round(originWindow.left + 24);
+    if (dock === 'right' && typeof originWindow.width === 'number') {
+      left = Math.round(originWindow.left + originWindow.width - width - 24);
+    } else {
+      left = Math.round(originWindow.left + 24);
+    }
     top = Math.round(originWindow.top + 84);
   }
 

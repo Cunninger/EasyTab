@@ -492,32 +492,17 @@
   "optSidebarHoverSwitchDesc": {
     "message": "In Sidebar layout, hovering a domain or group automatically shows its tabs on the right (with anti-flicker delay)."
   },
-  "optPreviewMode": {
-    "message": "Tab thumbnail preview"
+  "optEnableLivePeek": {
+    "message": "Live peek preview"
   },
-  "optPreviewModeDesc": {
-    "message": "Live peek shows the real webpage behind a docked floating switcher (Esc restores your tab); or choose Floating card / Right pane."
-  },
-  "optPreviewPeek": {
-    "message": "Live peek"
-  },
-  "peekBannerHint": {
-    "message": "Live Peek · Hover to preview behind, Esc restores original tab"
-  },
-  "optPreviewOff": {
-    "message": "Off"
-  },
-  "optPreviewPopover": {
-    "message": "Floating card"
-  },
-  "optPreviewPane": {
-    "message": "Right pane"
+  "optEnableLivePeekDesc": {
+    "message": "Opens a docked floating switcher that previews the real webpage behind on hover (Esc restores original tab); turn off for the centered overlay."
   },
   "optPreviewTrigger": {
-    "message": "Preview trigger"
+    "message": "Peek trigger"
   },
   "optPreviewTriggerDesc": {
-    "message": "Keep keyboard switching distraction-free with hover-only, or also follow keyboard selection."
+    "message": "Keep keyboard switching distraction-free with hover-only, or also peek as you move with arrow keys."
   },
   "optPreviewTriggerHover": {
     "message": "Hover only"
@@ -525,13 +510,62 @@
   "optPreviewTriggerBoth": {
     "message": "Hover & keyboard"
   },
-  "previewNotCaptured": {
-    "message": "Captured automatically on visit"
+  "optPeekDock": {
+    "message": "Window dock position"
   },
-  "previewRestrictedHint": {
-    "message": "Browser page cannot be captured"
+  "optPeekDockDesc": {
+    "message": "Dock the floating switcher on the left or right, or remember your last dragged position and size."
   },
-  "previewEmptyHint": {
-    "message": "Hover any tab to preview page & full URL"
+  "optPeekDockLeft": {
+    "message": "Left"
+  },
+  "optPeekDockRight": {
+    "message": "Right"
+  },
+  "optPeekDockRemember": {
+    "message": "Remember"
+  },
+  "optPeekDelay": {
+    "message": "Hover sensitivity"
+  },
+  "optPeekDelayDesc": {
+    "message": "How long to hover before peeking the tab behind, preventing flicker when sweeping past rows."
+  },
+  "optPeekDelayFast": {
+    "message": "Fast"
+  },
+  "optPeekDelayBalanced": {
+    "message": "Balanced"
+  },
+  "optPeekDelaySteady": {
+    "message": "Steady"
+  },
+  "optPeekSkipDiscarded": {
+    "message": "Skip sleeping tabs"
+  },
+  "optPeekSkipDiscardedDesc": {
+    "message": "Avoid waking Chrome Memory Saver sleeping tabs on hover; they still load normally when clicked."
+  },
+  "peekBannerHint": {
+    "message": "Live Peek · Hover to preview behind, Esc restores original tab"
+  },
+  "peekRestoreBtn": {
+    "message": "Restore"
+  },
+  "peekStatusActive": {
+    "message": "Peeking: $1",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
+  },
+  "peekStatusSkippedDiscarded": {
+    "message": "Skipped sleeping tab: $1 (click to load)",
+    "placeholders": {
+      "1": {
+        "content": "$1"
+      }
+    }
   }
 }

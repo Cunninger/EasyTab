@@ -15,8 +15,9 @@ import type {
   GlassStyleMode,
   GroupLayoutMode,
   PanelSizeMode,
+  PeekDelayMode,
+  PeekDockMode,
   PresentationMode,
-  PreviewMode,
   PreviewTriggerMode,
   TabScope,
   ThemeMode,
@@ -398,7 +399,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.7.0'}
+                  : '0.8.0'}
               </div>
             </div>
           </div>
@@ -804,35 +805,71 @@ function OptionsApp() {
               </section>
 
               <section class="opt-group">
-                <SettingRow label={t('optPreviewMode')} description={t('optPreviewModeDesc')}>
-                  <SegmentedControl<PreviewMode>
-                    ariaLabel={t('optPreviewMode')}
-                    value={settings.previewMode}
-                    onChange={(v) => void update('previewMode', v)}
-                    options={[
-                      { value: 'off', label: t('optPreviewOff') },
-                      { value: 'peek', label: t('optPreviewPeek') },
-                      { value: 'popover', label: t('optPreviewPopover') },
-                      { value: 'pane', label: t('optPreviewPane') },
-                    ]}
+                <SettingRow
+                  label={t('optEnableLivePeek')}
+                  description={t('optEnableLivePeekDesc')}
+                >
+                  <Toggle
+                    checked={settings.previewMode === 'peek'}
+                    onChange={(v) => void update('previewMode', v ? 'peek' : 'off')}
+                    label={t('optEnableLivePeek')}
                   />
                 </SettingRow>
 
-                {settings.previewMode !== 'off' && (
-                  <SettingRow
-                    label={t('optPreviewTrigger')}
-                    description={t('optPreviewTriggerDesc')}
-                  >
-                    <SegmentedControl<PreviewTriggerMode>
-                      ariaLabel={t('optPreviewTrigger')}
-                      value={settings.previewTrigger}
-                      onChange={(v) => void update('previewTrigger', v)}
-                      options={[
-                        { value: 'hover', label: t('optPreviewTriggerHover') },
-                        { value: 'hover-and-keyboard', label: t('optPreviewTriggerBoth') },
-                      ]}
-                    />
-                  </SettingRow>
+                {settings.previewMode === 'peek' && (
+                  <>
+                    <SettingRow
+                      label={t('optPreviewTrigger')}
+                      description={t('optPreviewTriggerDesc')}
+                    >
+                      <SegmentedControl<PreviewTriggerMode>
+                        ariaLabel={t('optPreviewTrigger')}
+                        value={settings.previewTrigger}
+                        onChange={(v) => void update('previewTrigger', v)}
+                        options={[
+                          { value: 'hover', label: t('optPreviewTriggerHover') },
+                          { value: 'hover-and-keyboard', label: t('optPreviewTriggerBoth') },
+                        ]}
+                      />
+                    </SettingRow>
+
+                    <SettingRow label={t('optPeekDock')} description={t('optPeekDockDesc')}>
+                      <SegmentedControl<PeekDockMode>
+                        ariaLabel={t('optPeekDock')}
+                        value={settings.peekDock}
+                        onChange={(v) => void update('peekDock', v)}
+                        options={[
+                          { value: 'left', label: t('optPeekDockLeft') },
+                          { value: 'right', label: t('optPeekDockRight') },
+                          { value: 'remember', label: t('optPeekDockRemember') },
+                        ]}
+                      />
+                    </SettingRow>
+
+                    <SettingRow label={t('optPeekDelay')} description={t('optPeekDelayDesc')}>
+                      <SegmentedControl<PeekDelayMode>
+                        ariaLabel={t('optPeekDelay')}
+                        value={settings.peekDelay}
+                        onChange={(v) => void update('peekDelay', v)}
+                        options={[
+                          { value: 'fast', label: t('optPeekDelayFast') },
+                          { value: 'balanced', label: t('optPeekDelayBalanced') },
+                          { value: 'steady', label: t('optPeekDelaySteady') },
+                        ]}
+                      />
+                    </SettingRow>
+
+                    <SettingRow
+                      label={t('optPeekSkipDiscarded')}
+                      description={t('optPeekSkipDiscardedDesc')}
+                    >
+                      <Toggle
+                        checked={settings.peekSkipDiscarded}
+                        onChange={(v) => void update('peekSkipDiscarded', v)}
+                        label={t('optPeekSkipDiscarded')}
+                      />
+                    </SettingRow>
+                  </>
                 )}
               </section>
             </>

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildRestoreTargets, computePeekWindowBounds } from '../peek';
+import {
+  buildRestoreTargets,
+  computePeekWindowBounds,
+  getPeekHoverDelayMs,
+  parseSavedPeekBounds,
+} from '../peek';
 
 describe('peek helpers', () => {
-  it('computes docked bounds for sidebar and single-column layouts on wide screens', () => {
+  it('computes docked bounds for left and right docking on wide screens', () => {
     const sidebarBounds = computePeekWindowBounds(
       { left: 100, top: 40, width: 1440, height: 900 },
-      { isGroupedView: true, groupLayout: 'sidebar', panelSize: 'standard' },
+      { isGroupedView: true, groupLayout: 'sidebar', panelSize: 'standard', dock: 'left' },
     );
     expect(sidebarBounds).toEqual({
       width: 590,
@@ -14,11 +19,46 @@ describe('peek helpers', () => {
       top: 124,
     });
 
-    const compactBounds = computePeekWindowBounds(
-      { left: 0, top: 0, width: 1440, height: 900 },
-      { isGroupedView: false, groupLayout: 'cards', panelSize: 'compact' },
+    const rightDocked = computePeekWindowBounds(
+      { left: 100, top: 40, width: 1440, height: 900 },
+      { isGroupedView: false, groupLayout: 'cards', panelSize: 'compact', dock: 'right' },
     );
-    expect(compactBounds).toEqual({
+    // 100 + 1440 - 440 - 24 = 1076
+    expect(rightDocked).toEqual({
+      width: 440,
+      height: 500,
+      left: 1076,
+      top: 124,
+    });
+  });
+
+  it('reuses saved bounds when dock is remember and falls back to left when absent', () => {
+    const saved = { left: 680, top: 150, width: 520, height: 610 };
+    expect(
+      computePeekWindowBounds(
+        { left: 0, top: 0, width: 1440, height: 900 },
+        {
+          isGroupedView: true,
+          groupLayout: 'sidebar',
+          panelSize: 'standard',
+          dock: 'remember',
+          savedBounds: saved,
+        },
+      ),
+    ).toEqual(saved);
+
+    expect(
+      computePeekWindowBounds(
+        { left: 0, top: 0, width: 1440, height: 900 },
+        {
+          isGroupedView: false,
+          groupLayout: 'cards',
+          panelSize: 'compact',
+          dock: 'remember',
+          savedBounds: null,
+        },
+      ),
+    ).toEqual({
       width: 440,
       height: 500,
       left: 24,
@@ -26,12 +66,27 @@ describe('peek helpers', () => {
     });
   });
 
+  it('validates saved bounds and maps hover delays', () => {
+    expect(parseSavedPeekBounds({ left: 12.6, top: 30.2, width: 500.4, height: 600.1 })).toEqual({
+      left: 13,
+      top: 30,
+      width: 500,
+      height: 600,
+    });
+    expect(parseSavedPeekBounds({ left: 0, top: 0, width: 200, height: 600 })).toBeNull();
+    expect(parseSavedPeekBounds({ left: Number.NaN, top: 0, width: 500, height: 600 })).toBeNull();
+    expect(parseSavedPeekBounds('invalid')).toBeNull();
+
+    expect(getPeekHoverDelayMs('fast')).toBe(60);
+    expect(getPeekHoverDelayMs('balanced')).toBe(120);
+    expect(getPeekHoverDelayMs('steady')).toBe(220);
+  });
+
   it('clamps width and height on smaller windows', () => {
     const bounds = computePeekWindowBounds(
       { left: 10, top: 20, width: 900, height: 600 },
       { isGroupedView: true, groupLayout: 'sidebar', panelSize: 'wide' },
     );
-    // 900 * 0.65 = 585, height 600 - 110 = 490
     expect(bounds).toEqual({
       width: 585,
       height: 490,

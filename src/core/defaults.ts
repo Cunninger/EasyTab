@@ -6,6 +6,8 @@ import type {
   GlassStyleMode,
   GroupLayoutMode,
   PanelSizeMode,
+  PeekDelayMode,
+  PeekDockMode,
   PresentationMode,
   PreviewMode,
   PreviewTriggerMode,
@@ -17,7 +19,7 @@ import type {
 
 export const SETTINGS_STORAGE_KEY = 'easytab_settings_v1';
 export const MRU_SESSION_KEY = 'easytab_mru_v1';
-export const THUMBNAILS_SESSION_KEY = 'easytab_thumbnails_v1';
+export const PEEK_BOUNDS_STORAGE_KEY = 'easytab_peek_bounds_v1';
 export const COMMAND_TOGGLE_SWITCHER = 'toggle-switcher';
 export const DEFAULT_SHORTCUT = 'Alt+Q';
 
@@ -47,6 +49,9 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   showQuickNumbers: true,
   previewMode: 'peek',
   previewTrigger: 'hover',
+  peekDock: 'left',
+  peekDelay: 'balanced',
+  peekSkipDiscarded: true,
 };
 
 const VALID_PRESENTATION: readonly PresentationMode[] = ['overlay', 'popup'];
@@ -67,8 +72,10 @@ const VALID_ACCENT: readonly AccentColorMode[] = [
 const VALID_GLASS: readonly GlassStyleMode[] = ['frosted', 'crystal', 'solid'];
 const VALID_PANEL_SIZE: readonly PanelSizeMode[] = ['compact', 'standard', 'wide'];
 const VALID_DENSITY: readonly DensityMode[] = ['compact', 'comfortable'];
-const VALID_PREVIEW_MODE: readonly PreviewMode[] = ['off', 'peek', 'popover', 'pane'];
+const VALID_PREVIEW_MODE: readonly PreviewMode[] = ['off', 'peek'];
 const VALID_PREVIEW_TRIGGER: readonly PreviewTriggerMode[] = ['hover', 'hover-and-keyboard'];
+const VALID_PEEK_DOCK: readonly PeekDockMode[] = ['left', 'right', 'remember'];
+const VALID_PEEK_DELAY: readonly PeekDelayMode[] = ['fast', 'balanced', 'steady'];
 
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
@@ -144,6 +151,9 @@ export function mergeSettings(
       VALID_PREVIEW_TRIGGER,
       DEFAULT_SETTINGS.previewTrigger,
     ),
+    peekDock: pickEnum(input.peekDock, VALID_PEEK_DOCK, DEFAULT_SETTINGS.peekDock),
+    peekDelay: pickEnum(input.peekDelay, VALID_PEEK_DELAY, DEFAULT_SETTINGS.peekDelay),
+    peekSkipDiscarded: pickBoolean(input.peekSkipDiscarded, DEFAULT_SETTINGS.peekSkipDiscarded),
   };
 }
 
