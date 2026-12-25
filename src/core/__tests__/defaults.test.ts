@@ -43,6 +43,8 @@ describe('defaults / mergeSettings', () => {
     expect(mergeSettings({ showUrlSubtitle: true }).showUrlSubtitle).toBe(true);
     expect(DEFAULT_SETTINGS.enableNativeGroupActions).toBe(false);
     expect(mergeSettings({ enableNativeGroupActions: true }).enableNativeGroupActions).toBe(true);
+    expect(DEFAULT_SETTINGS.sidebarHoverSwitch).toBe(true);
+    expect(mergeSettings({ sidebarHoverSwitch: false }).sidebarHoverSwitch).toBe(false);
     expect(merged.domainGranularity).toBe('hostname');
     expect(merged.minTabsToGroup).toBe(4);
     expect(merged.skipGrouped).toBe(false);

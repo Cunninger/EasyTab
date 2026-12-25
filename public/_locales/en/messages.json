@@ -485,5 +485,11 @@
   },
   "optImportInvalidToast": {
     "message": "Invalid settings JSON file"
+  },
+  "optSidebarHoverSwitch": {
+    "message": "Switch sidebar group on hover"
+  },
+  "optSidebarHoverSwitchDesc": {
+    "message": "In Sidebar layout, hovering a domain or group automatically shows its tabs on the right (with anti-flicker delay)."
   }
 }

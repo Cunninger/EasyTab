@@ -59,7 +59,7 @@ Click the **layout toggle icon** in the top-right bar of any grouped view (or ch
 | Layout | Style | Overlay Width | Best For |
 | --- | --- | --- | --- |
 | **Color Cards** *(default)* | Translucent cards with `3px` left accent bars & real site favicons | `580px` | Keeping classic vertical AltTab speed with sharp visual separation |
-| **Sidebar** | Adjustable left group rail (`180–320px`) + right tab list | `840px` *(standard)* | 40+ tabs with long subdomains or many groups |
+| **Sidebar** | Adjustable left group rail (`180–320px`, **hover-to-switch**) + right tab list | `840px` *(standard)* | 40+ tabs with long subdomains or many groups |
 | **Grid** | 2-column Bento card wall with `3px` top accent bars | `840px` | Wide screens & seeing every group at once |
 | **Top Pills** | Scrollable colored pill strip + cards below | `580px` | Fast one-click filtering by group |
 
@@ -115,7 +115,7 @@ Then load `.output/chrome-mv3` via **Load unpacked** in `chrome://extensions`.
 ```bash
 npm install        # Install dependencies
 npm run dev        # Start dev server with HMR
-npm test           # Run Vitest unit tests (42 tests)
+npm test           # Run Vitest unit tests (43 tests)
 npm run typecheck  # Run strict TypeScript check
 npm run build      # Build production MV3 bundle (.output/chrome-mv3/)
 npm run zip        # Package release ZIP (.output/)

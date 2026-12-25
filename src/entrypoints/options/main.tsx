@@ -396,7 +396,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.4.3'}
+                  : '0.5.0'}
               </div>
             </div>
           </div>
@@ -563,6 +563,17 @@ function OptionsApp() {
                       { value: 'grid', label: t('optLayoutGrid') },
                       { value: 'pills', label: t('optLayoutPills') },
                     ]}
+                  />
+                </SettingRow>
+
+                <SettingRow
+                  label={t('optSidebarHoverSwitch')}
+                  description={t('optSidebarHoverSwitchDesc')}
+                >
+                  <Toggle
+                    checked={settings.sidebarHoverSwitch}
+                    onChange={(v) => void update('sidebarHoverSwitch', v)}
+                    label={t('optSidebarHoverSwitch')}
                   />
                 </SettingRow>
 

@@ -93,6 +93,7 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
   const rootRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
   const toastTimerRef = useRef<number | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
   const lastStepSignalRef = useRef(stepSignal);
 
   const settings = snapshot?.settings ?? DEFAULT_SETTINGS;
@@ -144,8 +145,40 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current);
+      }
     };
   }, []);
+
+  const cancelSidebarHover = useCallback(() => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  }, []);
+
+  const selectSidebarSection = useCallback(
+    (sectionId: string | null) => {
+      cancelSidebarHover();
+      setSelectedSectionId(sectionId);
+      setSelectedIndex(0);
+    },
+    [cancelSidebarHover],
+  );
+
+  const scheduleSidebarHover = useCallback(
+    (sectionId: string | null) => {
+      if (!settings.sidebarHoverSwitch || selectedSectionId === sectionId) return;
+      cancelSidebarHover();
+      hoverTimerRef.current = window.setTimeout(() => {
+        hoverTimerRef.current = null;
+        setSelectedSectionId(sectionId);
+        setSelectedIndex(0);
+      }, 60);
+    },
+    [settings.sidebarHoverSwitch, selectedSectionId, cancelSidebarHover],
+  );
 
   useEffect(() => {
     setSelectedSectionId(null);
@@ -961,13 +994,15 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
         <div class="flex min-h-0 flex-1 overflow-hidden">
           <aside
             style={{ width: `${sidebarWidthPx}px` }}
+            onMouseLeave={cancelSidebarHover}
             class="et-scroll h-full min-h-0 shrink-0 overflow-y-auto border-r border-[var(--et-divider)] bg-[var(--et-sidebar-bg)] p-[8px] space-y-[3px]"
           >
             <button
               type="button"
               data-active={selectedSectionId === null ? 'true' : 'false'}
               data-grp-accent="blue"
-              onClick={() => setSelectedSectionId(null)}
+              onClick={() => selectSidebarSection(null)}
+              onMouseEnter={() => scheduleSidebarHover(null)}
               style={{
                 ['--et-grp-accent' as string]: 'var(--et-accent)',
               }}
@@ -990,7 +1025,8 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
                   type="button"
                   data-active={active ? 'true' : 'false'}
                   data-grp-accent={section.color ?? 'grey'}
-                  onClick={() => setSelectedSectionId(section.id)}
+                  onClick={() => selectSidebarSection(section.id)}
+                  onMouseEnter={() => scheduleSidebarHover(section.id)}
                   title={section.title}
                   class="et-sidebar-item"
                 >

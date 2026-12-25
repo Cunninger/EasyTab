@@ -485,5 +485,11 @@
   },
   "optImportInvalidToast": {
     "message": "无效的配置文件"
+  },
+  "optSidebarHoverSwitch": {
+    "message": "左侧栏悬停自动切换"
+  },
+  "optSidebarHoverSwitchDesc": {
+    "message": "在左右双栏布局下，鼠标划过左侧域名/分组即自动切换右侧内容，无需点击（内置防误触延迟）。"
   }
 }

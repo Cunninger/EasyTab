@@ -38,6 +38,7 @@ export interface EasyTabSettings {
   glassStyle: GlassStyleMode;
   panelSize: PanelSizeMode;
   sidebarWidth: number;
+  sidebarHoverSwitch: boolean;
   density: DensityMode;
   highlightSubdomainPrefix: boolean;
   showUrlSubtitle: boolean;

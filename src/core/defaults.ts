@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: EasyTabSettings = {
   glassStyle: 'frosted',
   panelSize: 'standard',
   sidebarWidth: 240,
+  sidebarHoverSwitch: true,
   density: 'compact',
   highlightSubdomainPrefix: true,
   showUrlSubtitle: false,
@@ -119,6 +120,7 @@ export function mergeSettings(
     glassStyle: pickEnum(input.glassStyle, VALID_GLASS, DEFAULT_SETTINGS.glassStyle),
     panelSize: pickEnum(input.panelSize, VALID_PANEL_SIZE, DEFAULT_SETTINGS.panelSize),
     sidebarWidth: clampInt(input.sidebarWidth, 180, 320, DEFAULT_SETTINGS.sidebarWidth),
+    sidebarHoverSwitch: pickBoolean(input.sidebarHoverSwitch, DEFAULT_SETTINGS.sidebarHoverSwitch),
     density: pickEnum(input.density, VALID_DENSITY, DEFAULT_SETTINGS.density),
     highlightSubdomainPrefix: pickBoolean(
       input.highlightSubdomainPrefix,
