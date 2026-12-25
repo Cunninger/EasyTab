@@ -442,7 +442,7 @@ function OptionsApp() {
                 v
                 {typeof chrome !== 'undefined' && chrome.runtime?.getManifest
                   ? chrome.runtime.getManifest().version
-                  : '0.9.1'}
+                  : '0.9.2'}
               </div>
             </div>
           </div>

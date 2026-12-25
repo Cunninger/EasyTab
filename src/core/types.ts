@@ -72,6 +72,7 @@ export interface OverlayPeekState {
   listScrollTop: number;
   activePeekTabId: number | null;
   dock: PeekDockMode;
+  pointer?: { x: number; y: number } | null;
 }
 
 export type OverlayPeekTransferResult =

@@ -149,17 +149,43 @@ export function SwitcherApp({
   const peekTimerRef = useRef<number | null>(null);
   const ghostTimerRef = useRef<number | null>(null);
   const ghostActiveRef = useRef(false);
-  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
-  const ghostOriginPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(restoreState?.pointer ?? null);
+  const ghostOriginPointerRef = useRef<{ x: number; y: number } | null>(
+    restoreState?.pointer ?? null,
+  );
   const lastPeekedTabIdRef = useRef<number | null>(restoreState?.activePeekTabId ?? null);
   const hasUserNavigatedRef = useRef(false);
   const lastStepSignalRef = useRef(stepSignal);
+  const prevViewModeRef = useRef<ViewMode>(viewMode);
+  const prevQueryRef = useRef<string>(query);
+  const skipInitialScrollIntoViewRef = useRef(Boolean(restoreState));
 
   ghostActiveRef.current = ghostActive;
 
   const settings = snapshot?.settings ?? DEFAULT_SETTINGS;
   const nativeGroupEnabled = settings.enableNativeGroupActions;
   const resolvedTheme = useResolvedTheme(settings.theme);
+
+  const liveOverlayStateRef = useRef({
+    viewMode,
+    groupLayout,
+    domainGranularity,
+    selectedSectionId,
+    query,
+    selectedIndex,
+    collapsedSections,
+    dock: settings.peekDock,
+  });
+  liveOverlayStateRef.current = {
+    viewMode,
+    groupLayout,
+    domainGranularity,
+    selectedSectionId,
+    query,
+    selectedIndex,
+    collapsedSections,
+    dock: settings.peekDock,
+  };
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -268,7 +294,7 @@ export function SwitcherApp({
   }, []);
 
   const schedulePeekTab = useCallback(
-    (tab: TabItem, delayMs: number) => {
+    (tab: TabItem, delayMs: number, explicitIndex?: number) => {
       cancelPendingPeek();
       if (tab.id === lastPeekedTabIdRef.current) {
         if (isOverlayPeek) scheduleAutoGhost();
@@ -282,18 +308,20 @@ export function SwitcherApp({
       peekTimerRef.current = window.setTimeout(() => {
         peekTimerRef.current = null;
         if (isOverlayPeek) {
+          const live = liveOverlayStateRef.current;
           const state: OverlayPeekState = {
-            viewMode,
-            groupLayout,
-            domainGranularity,
-            selectedSectionId,
-            query,
-            selectedIndex,
-            collapsedSections,
+            viewMode: live.viewMode,
+            groupLayout: live.groupLayout,
+            domainGranularity: live.domainGranularity,
+            selectedSectionId: live.selectedSectionId,
+            query: live.query,
+            selectedIndex: explicitIndex ?? live.selectedIndex,
+            collapsedSections: live.collapsedSections,
             sidebarScrollTop: sidebarScrollRef.current?.scrollTop ?? 0,
             listScrollTop: listScrollRef.current?.scrollTop ?? 0,
             activePeekTabId: tab.id,
-            dock: settings.peekDock,
+            dock: live.dock,
+            pointer: lastPointerRef.current,
           };
           void sendRuntimeMessage<OverlayPeekTransferResult>({
             type: 'PEEK_OVERLAY_TAB',
@@ -332,23 +360,16 @@ export function SwitcherApp({
       cancelPendingPeek,
       isOverlayPeek,
       settings.peekSkipDiscarded,
-      settings.peekDock,
-      viewMode,
-      groupLayout,
-      domainGranularity,
-      selectedSectionId,
-      query,
-      selectedIndex,
-      collapsedSections,
       scheduleAutoGhost,
       wakeFromGhost,
     ],
   );
 
   const handleRowHoverEnter = useCallback(
-    (tab: TabItem) => {
+    (tab: TabItem, flatIndex: number) => {
+      setSelectedIndex((prev) => (prev === flatIndex ? prev : flatIndex));
       if (!peekMode) return;
-      schedulePeekTab(tab, getPeekHoverDelayMs(settings.peekDelay));
+      schedulePeekTab(tab, getPeekHoverDelayMs(settings.peekDelay), flatIndex);
     },
     [peekMode, schedulePeekTab, settings.peekDelay],
   );
@@ -412,7 +433,10 @@ export function SwitcherApp({
   );
 
   useEffect(() => {
-    setSelectedSectionId(null);
+    if (prevViewModeRef.current !== viewMode) {
+      prevViewModeRef.current = viewMode;
+      setSelectedSectionId(null);
+    }
   }, [viewMode]);
 
   const groupsById = useMemo(() => {
@@ -446,10 +470,11 @@ export function SwitcherApp({
   }, [snapshot, filteredTabs, viewMode, domainGranularity]);
 
   useEffect(() => {
+    if (!snapshot) return;
     if (selectedSectionId && !sections.some((s) => s.id === selectedSectionId)) {
       setSelectedSectionId(null);
     }
-  }, [sections, selectedSectionId]);
+  }, [snapshot, sections, selectedSectionId]);
 
   const isSearching = query.trim().length > 0;
   const usesSectionFilter =
@@ -487,11 +512,14 @@ export function SwitcherApp({
   }, [snapshot, visibleTabs, isSearching]);
 
   useEffect(() => {
+    const queryChanged = prevQueryRef.current !== query;
+    prevQueryRef.current = query;
+
     if (visibleTabs.length === 0) {
       setSelectedIndex(-1);
       return;
     }
-    if (isSearching) {
+    if (queryChanged && isSearching) {
       setSelectedIndex(0);
       return;
     }
@@ -500,7 +528,7 @@ export function SwitcherApp({
       if (prev >= visibleTabs.length) return visibleTabs.length - 1;
       return prev;
     });
-  }, [visibleTabs.length, isSearching]);
+  }, [visibleTabs.length, isSearching, query]);
 
   useEffect(() => {
     if (stepSignal === lastStepSignalRef.current) return;
@@ -535,6 +563,10 @@ export function SwitcherApp({
   ]);
 
   useEffect(() => {
+    if (skipInitialScrollIntoViewRef.current) {
+      skipInitialScrollIntoViewRef.current = false;
+      return;
+    }
     if (selectedIndex < 0) return;
     const el = rowRefs.current[selectedIndex];
     el?.scrollIntoView({ block: 'nearest' });
@@ -933,7 +965,7 @@ export function SwitcherApp({
                   onToggleMute={() => void toggleMute(tab)}
                   onTogglePin={() => void togglePin(tab)}
                   onOpenGroupMenu={() => setGroupMenuTab(tab)}
-                  onHoverEnter={() => handleRowHoverEnter(tab)}
+                  onHoverEnter={() => handleRowHoverEnter(tab, flatIndex)}
                   onHoverLeave={handleRowHoverLeave}
                   rowRef={(el) => {
                     rowRefs.current[flatIndex] = el;
@@ -979,7 +1011,7 @@ export function SwitcherApp({
             onToggleMute={() => void toggleMute(tab)}
             onTogglePin={() => void togglePin(tab)}
             onOpenGroupMenu={() => setGroupMenuTab(tab)}
-            onHoverEnter={() => handleRowHoverEnter(tab)}
+            onHoverEnter={() => handleRowHoverEnter(tab, flatIndex)}
             onHoverLeave={handleRowHoverLeave}
             rowRef={(el) => {
               rowRefs.current[flatIndex] = el;
