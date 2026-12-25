@@ -1,30 +1,13 @@
 import { useEffect } from 'preact/hooks';
+import {
+  extractActionLetter,
+  extractDigit,
+  parseShortcutString,
+  type ParsedShortcut,
+} from '../../core/shortcut';
 import type { HostMode, TriggerMode } from '../../core/types';
 
-interface ParsedShortcut {
-  alt: boolean;
-  ctrl: boolean;
-  meta: boolean;
-  shift: boolean;
-  key: string; // normalized lowercase key
-}
-
-export function parseShortcutString(shortcut: string): ParsedShortcut {
-  const parts = shortcut
-    .split('+')
-    .map((p) => p.trim().toLowerCase())
-    .filter(Boolean);
-  const parsed: ParsedShortcut = { alt: false, ctrl: false, meta: false, shift: false, key: '' };
-  for (const part of parts) {
-    if (part === 'alt' || part === 'option') parsed.alt = true;
-    else if (part === 'ctrl' || part === 'control') parsed.ctrl = true;
-    else if (part === 'command' || part === 'macctrl' || part === 'meta' || part === 'cmd') {
-      parsed.meta = true;
-    } else if (part === 'shift') parsed.shift = true;
-    else parsed.key = part;
-  }
-  return parsed;
-}
+export { parseShortcutString };
 
 function isPrimaryModifierKey(e: KeyboardEvent, parsed: ParsedShortcut): boolean {
   if (parsed.alt && e.key === 'Alt') return true;
@@ -136,12 +119,13 @@ export function useKeyboardNav({
         return;
       }
 
-      // Quick jump 1-9: Alt+1..9 always works; bare 1..9 works when search input isn't focused
-      if (/^[1-9]$/.test(e.key)) {
-        const num = Number(e.key);
+      // Quick jump 1-9: Alt/Option+1..9 always works (using e.code for macOS Option symbols);
+      // bare 1..9 works when search input isn't focused
+      const digit = extractDigit(e);
+      if (digit !== null) {
         if (e.altKey || (!searchFocused && !e.metaKey && !e.ctrlKey)) {
           e.preventDefault();
-          onQuickJump(num);
+          onQuickJump(digit);
           return;
         }
       }
@@ -153,9 +137,9 @@ export function useKeyboardNav({
         return;
       }
 
-      // Action shortcuts (Alt-prefixed or Delete when search not focused)
+      // Action shortcuts (Alt/Option-prefixed using physical key code for macOS)
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        const k = e.key.toLowerCase();
+        const k = extractActionLetter(e);
         if (k === 'w') {
           e.preventDefault();
           onCloseSelected();

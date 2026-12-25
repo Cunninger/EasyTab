@@ -305,7 +305,19 @@ async function handleToggleCommand(): Promise<void> {
     shortcut: shortcut || DEFAULT_SHORTCUT,
   };
 
-  const delivered = await sendOverlayMessageWithTimeout(activeTab.id, payload);
+  let delivered = await sendOverlayMessageWithTimeout(activeTab.id, payload);
+  if (!delivered) {
+    // Dynamically inject into pre-existing tabs that were open before extension load/reload
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: activeTab.id },
+        files: ['content-scripts/content.js'],
+      });
+      delivered = await sendOverlayMessageWithTimeout(activeTab.id, payload, 350);
+    } catch {
+      delivered = false;
+    }
+  }
   if (!delivered) {
     await openFallbackPopup();
   }

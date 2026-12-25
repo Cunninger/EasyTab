@@ -15,6 +15,11 @@ export default defineContentScript({
   matches: ['<all_urls>'],
   cssInjectionMode: 'ui',
   async main(ctx) {
+    const marker = '__easytab_overlay_initialized__';
+    const scope = globalThis as Record<string, unknown>;
+    if (scope[marker]) return;
+    scope[marker] = true;
+
     const state: OverlayState = {
       ui: null,
       mounted: false,

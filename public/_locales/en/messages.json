@@ -302,7 +302,7 @@
     "message": "Not assigned (may conflict with another extension or OS)"
   },
   "optShortcutHint": {
-    "message": "System reserved combos like Alt+Tab cannot be captured by extensions. Customize it in Chrome Shortcuts."
+    "message": "On macOS, Alt maps to Option (⌥) (default ⌥Q). System reserved combos like Cmd+Tab / Alt+Tab cannot be captured by extensions; customize in Chrome Shortcuts."
   },
   "optOpenShortcuts": {
     "message": "Customize in Chrome"

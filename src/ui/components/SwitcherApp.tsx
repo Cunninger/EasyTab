@@ -4,6 +4,7 @@ import { buildGroupedSections } from '../../core/grouping';
 import { t } from '../../core/i18n';
 import { getInitialSelectionIndex } from '../../core/mru';
 import { filterAndRankTabs } from '../../core/search';
+import { formatAltShortcut } from '../../core/shortcut';
 import type {
   ChromeGroupColor,
   DomainAutoGroupResult,
@@ -638,11 +639,15 @@ export function SwitcherApp({ hostMode, stepSignal = 0, onRequestClose }: Switch
             {isHoldReleaseActive ? t('footerRelease') : t('footerSwitch')}
           </span>
           <span>
-            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">Alt+G</kbd>{' '}
+            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">
+              {formatAltShortcut('G')}
+            </kbd>{' '}
             {t('footerGroup')}
           </span>
           <span>
-            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">Alt+W</kbd>{' '}
+            <kbd class="rounded-[3px] bg-[var(--et-badge-bg)] px-[4px] py-[1px] font-sans">
+              {formatAltShortcut('W')}
+            </kbd>{' '}
             {t('footerClose')}
           </span>
         </div>

@@ -302,7 +302,7 @@
     "message": "未绑定（可能与系统或其他扩展冲突）"
   },
   "optShortcutHint": {
-    "message": "Alt+Tab 等系统保留快捷键无法被扩展接管，可在 Chrome 扩展快捷键页面自由修改。"
+    "message": "macOS 上的 Alt 对应 Option (⌥) 键（默认 ⌥Q）；Cmd+Tab / Alt+Tab 等系统保留快捷键无法被扩展接管，可在 Chrome 扩展快捷键页面自由修改。"
   },
   "optOpenShortcuts": {
     "message": "前往 Chrome 修改"
