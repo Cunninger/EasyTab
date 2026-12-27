@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EasyTab 易 — 类 macOS AltTab 的 Chrome 标签页极速切换器</title>
+  <meta name="description" content="按下 ⌥Q，把几十个拥挤的标签页理成清晰的目录。支持多维实时分组、离线中文拼音搜索、背后实时窥视与一键去重，纯本地零常驻注入，MIT 协议开源。" />
+  <link rel="icon" type="image/png" href="./assets/icon-32.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-128.png" />
+  <meta property="og:title" content="EasyTab 易 — Chrome 标签页极速切换器" />
+  <meta property="og:description" content="多维实时分组 · 中文拼音秒搜 · 背后实时窥视 · 一键去重与撤回 · MIT 开源免费" />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Sticky Floating Pill Navbar -->
+  <div class="nav-wrap" id="nav-wrap">
+    <nav class="site-nav" aria-label="Primary navigation">
+      <a class="nav-brand" href="#top">
+        <img src="./assets/icon-128.png" alt="EasyTab" width="26" height="26" />
+        <span>EasyTab</span>
+        <span class="nav-platform">Chrome</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#overview" data-i18n="navOverview">总览</a>
+        <a href="#features" data-i18n="navFeatures">亮点</a>
+        <a href="#shortcuts" data-i18n="navShortcuts">快捷键</a>
+        <a href="#install" data-i18n="navInstall">安装</a>
+        <a href="#faq" data-i18n="navFaq">常见问题</a>
+      </div>
+
+      <div class="nav-right">
+        <button type="button" class="lang-btn" id="lang-btn" aria-label="Switch language">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.25"/>
+            <ellipse cx="8" cy="8" rx="2.7" ry="6.2" stroke="currentColor" stroke-width="1.1"/>
+            <path d="M2 8h12" stroke="currentColor" stroke-width="1.1"/>
+          </svg>
+          <span id="lang-label">EN</span>
+        </button>
+
+        <div class="nav-cta-group">
+          <a class="pill-btn pill-btn--primary pill-btn--nav" href="https://github.com/Cunninger/EasyTab/releases/latest" target="_blank" rel="noopener" data-i18n="navDownload">下载 ZIP</a>
+          <a class="pill-btn pill-btn--secondary pill-btn--nav" href="https://github.com/Cunninger/EasyTab" target="_blank" rel="noopener" data-i18n="navGithub">GitHub</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <header class="hero">
+      <div class="container">
+        <h1 class="hero-wordmark">
+          <span>EasyTab</span>
+          <span class="hero-cn-glyph">易<span class="orbit-ring" aria-hidden="true"></span></span>
+        </h1>
+
+        <p class="hero-subtitle" data-i18n="heroSubtitle">
+          按下 ⌥Q，把几十个拥挤的标签页理成清晰的目录。多维实时分组、拼音秒搜、背后实时窥视，纯本地零常驻注入。
+        </p>
+
+        <div class="hero-meta">
+          <span data-i18n="metaLicense">MIT 开源免费</span>
+          <span class="sep">·</span>
+          <span data-i18n="metaMv3">Chrome MV3</span>
+          <span class="sep">·</span>
+          <span data-i18n="metaZero">0 KB 常驻注入</span>
+          <span class="sep">·</span>
+          <span data-i18n="metaLocal">本机运行</span>
+          <span class="sep">·</span>
+          <span data-i18n="metaI18n">中英双语</span>
+          <span class="sep">·</span>
+          <a class="live-link" href="https://github.com/Cunninger/EasyTab/releases/latest" target="_blank" rel="noopener">
+            <span data-i18n="metaUpdates">v0.12.0 持续更新</span>
+            <span class="live-dot" aria-hidden="true"></span>
+          </a>
+        </div>
+
+        <div class="hero-actions" id="hero-actions">
+          <a class="pill-btn pill-btn--primary" href="https://github.com/Cunninger/EasyTab/releases/latest" target="_blank" rel="noopener" data-i18n="ctaDownload">下载最新版 ZIP</a>
+          <a class="pill-btn pill-btn--secondary" href="https://github.com/Cunninger/EasyTab" target="_blank" rel="noopener" data-i18n="ctaSource">查看 GitHub 源码</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Interactive Product Showcase -->
+    <section class="section" id="overview" style="padding-top: 26px;">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" data-i18n="overviewTitle">一个面板，理清全局</h2>
+          <p class="section-lede" data-i18n="overviewLede">把 AltTab 的极速切换、多维域名整理与实时预览融进同一个克制的悬浮窗里，直接点下面的标签体验手感。</p>
+        </div>
+
+        <div class="showcase-stage" id="showcase-stage">
+          <!-- Simulated webpage revealed behind overlay during Live Peek -->
+          <div class="mock-underlying" aria-hidden="true">
+            <div class="mock-browser-bar">
+              <span class="mock-dot" style="background:#ff5f57"></span>
+              <span class="mock-dot" style="background:#febc2e"></span>
+              <span class="mock-dot" style="background:#28c840"></span>
+              <span style="margin-left:8px">developer.chrome.com/docs/extensions/reference/api/tabGroups</span>
+            </div>
+            <div class="mock-article-head">Chrome Extensions · tabGroups API Reference</div>
+            <p style="margin:0;font-size:13px;color:#475569;max-width:74%;">
+              Use the chrome.tabGroups API to interact with the browser's tab grouping system. Drag the clarity slider below to watch EasyTab's translucent overlay dissolve cleanly so you can read the real page behind without closing the switcher.
+            </p>
+            <div class="mock-article-lines">
+              <div class="mock-line" style="width:90%"></div>
+              <div class="mock-line" style="width:76%"></div>
+              <div class="mock-line" style="width:82%"></div>
+              <div class="mock-line" style="width:58%"></div>
+            </div>
+          </div>
+
+          <!-- Interactive EasyTab Overlay Mockup -->
+          <div class="et-mock" id="et-mock">
+            <div class="et-mock-inner">
+              <div class="et-mock-peek-bar" id="et-mock-peek-bar" style="display:none">
+                <span class="status" data-i18n="mockPeekStatus">正在窥视：chrome.tabGroups API Reference</span>
+                <span style="font-size:11px;opacity:0.8" data-i18n="mockPeekRestore">Esc 还原</span>
+              </div>
+
+              <div class="et-mock-search">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="color:#7c8494;flex-shrink:0" aria-hidden="true">
+                  <circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M11 11l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <input id="et-mock-input" type="text" placeholder="按标题、拼音（如 ywgl）、URL 筛选..." aria-label="Search demo tabs" />
+              </div>
+
+              <div class="et-mock-toolbar">
+                <div class="et-seg">
+                  <button type="button" data-mock-view="recent" data-i18n="tabRecent">最近</button>
+                  <button type="button" data-mock-view="groups" data-i18n="tabGroups">标签组</button>
+                  <button type="button" data-mock-view="domain" data-i18n="tabDomain">域名</button>
+                </div>
+                <div id="et-mock-subcontrols" style="display:flex;align-items:center;gap:6px"></div>
+              </div>
+
+              <div class="et-mock-body" id="et-mock-body"></div>
+
+              <div class="et-mock-foot">
+                <span data-i18n="mockFootHints">↑↓ 切换 · ↵ 跳转 · ⌥D 去重 · ⌥V 窥视</span>
+                <span id="et-mock-foot-right">Esc 取消</span>
+              </div>
+            </div>
+
+            <div class="et-fog-controls" id="et-fog-controls" style="display:none">
+              <span data-i18n="mockFogLabel">退雾透视预览（拖动体验渐清）</span>
+              <label style="display:inline-flex;align-items:center;gap:8px">
+                <input id="fog-slider" type="range" min="14" max="100" value="88" />
+                <span id="fog-readout" style="min-width:34px;text-align:right;font-variant-numeric:tabular-nums">12%</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="showcase-bar">
+          <p class="showcase-caption" id="showcase-caption">来路皆有序，一念返前尘</p>
+          <div class="showcase-tabs" role="tablist" aria-label="EasyTab showcase modes">
+            <button type="button" class="showcase-tab active" data-showcase="recent" data-i18n="tabRecent">最近</button>
+            <button type="button" class="showcase-tab" data-showcase="domain" data-i18n="tabDomain">域名</button>
+            <button type="button" class="showcase-tab" data-showcase="sidebar" data-i18n="tabSidebar">双栏</button>
+            <button type="button" class="showcase-tab" data-showcase="peek" data-i18n="tabPeek">窥视</button>
+            <button type="button" class="showcase-tab" data-showcase="search" data-i18n="tabPinyin">拼音</button>
+            <button type="button" class="showcase-tab" data-showcase="dedup" data-i18n="tabDedup">去重</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editorial Feature Deep-Dive ("四境一瞥") -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" data-i18n="featuresTitle">四境一瞥</h2>
+          <p class="section-lede" data-i18n="featuresLede">每一处细节都安静克制，只在需要的一瞬间浮现。</p>
+        </div>
+
+        <!-- Pillar 1 -->
+        <article class="feature-row">
+          <div class="feature-media">
+            <img src="./assets/pillar-grouping.jpg" alt="四维实时分组插画" loading="lazy" />
+          </div>
+          <div class="feature-copy">
+            <span class="feature-tag" data-i18n="f1Tag">一境 · 秩序之匣</span>
+            <h3 data-i18n="f1Title">四维实时分组</h3>
+            <ul class="feature-list">
+              <li data-i18n="f1Li1">最近（MRU）按访问顺序持久化，后台休眠也不丢顺序</li>
+              <li data-i18n="f1Li2">标签组与窗口视图实时同步 Chrome 原生 tabGroups 与多窗口</li>
+              <li data-i18n="f1Li3">域名支持主域名（eTLD+1）、平级二级域名与完整主机名三档</li>
+              <li data-i18n="f1Li4">默认仅在面板内无损视觉分组，绝不擅自改动顶部标签栏</li>
+            </ul>
+          </div>
+        </article>
+
+        <svg class="arc-divider" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 30 Q 500 2 1000 30" />
+          <circle class="arc-dot" cx="260" cy="18" r="3" />
+        </svg>
+
+        <!-- Pillar 2 -->
+        <article class="feature-row reverse">
+          <div class="feature-media">
+            <img src="./assets/pillar-peek.jpg" alt="背后实时窥视插画" loading="lazy" />
+          </div>
+          <div class="feature-copy">
+            <span class="feature-tag" data-i18n="f2Tag">二境 · 透光之窗</span>
+            <h3 data-i18n="f2Title">背后实时窥视</h3>
+            <ul class="feature-list">
+              <li data-i18n="f2Li1">无边框透明跟随浮层，悬停即切换背后真实网页，面板稳稳停在原地</li>
+              <li data-i18n="f2Li2">三段式停留渐进退雾：刚悬停清晰可读，静驻后雾气散开看清原页</li>
+              <li data-i18n="f2Li3">遇 Chrome 后台冻结标签自动先唤醒解冻再挂载，不再无声卡死</li>
+              <li data-i18n="f2Li4">顶栏眼睛图标或 ⌥V 随时开启/暂停，受限页自动降级独立浮窗</li>
+            </ul>
+          </div>
+        </article>
+
+        <svg class="arc-divider" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 14 Q 500 42 1000 14" />
+          <circle class="arc-dot" cx="730" cy="26" r="3" />
+        </svg>
+
+        <!-- Pillar 3 -->
+        <article class="feature-row">
+          <div class="feature-media">
+            <img src="./assets/pillar-search.jpg" alt="拼音秒搜与一键去重插画" loading="lazy" />
+          </div>
+          <div class="feature-copy">
+            <span class="feature-tag" data-i18n="f3Tag">三境 · 索引之镜</span>
+            <h3 data-i18n="f3Title">拼音秒搜与一键去重</h3>
+            <ul class="feature-list">
+              <li data-i18n="f3Li1">支持空格多关键词联合搜索，跨标题、域名、URL 与组名即时筛选</li>
+              <li data-i18n="f3Li2">内置离线中文全拼与首字母索引，输入 ywgl 即可高亮「运维管理」</li>
+              <li data-i18n="f3Li3">智能识别重复 URL（保护置顶与当前活跃页），顶栏一键清理</li>
+              <li data-i18n="f3Li4">支持 ⌘Z / Ctrl+Z 撤回误关，搜索时还能同步找回最近关闭的页面</li>
+            </ul>
+          </div>
+        </article>
+
+        <svg class="arc-divider" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 30 Q 500 2 1000 30" />
+          <circle class="arc-dot" cx="420" cy="15" r="3" />
+        </svg>
+
+        <!-- Pillar 4 -->
+        <article class="feature-row reverse">
+          <div class="feature-media">
+            <img src="./assets/pillar-light.jpg" alt="零常驻与全本地运行插画" loading="lazy" />
+          </div>
+          <div class="feature-copy">
+            <span class="feature-tag" data-i18n="f4Tag">四境 · 静谧之衡</span>
+            <h3 data-i18n="f4Title">零常驻与全本地运行</h3>
+            <ul class="feature-list">
+              <li data-i18n="f4Li1">采用纯按需动态注入：平时打开 50 个网页零脚本注入、零常驻内存</li>
+              <li data-i18n="f4Li2">基于 Shadow DOM 彻底隔离宿主样式，不污染也不受网页 CSS 干扰</li>
+              <li data-i18n="f4Li3">仅申请 tabs、tabGroups、storage、scripting、sessions 必要权限</li>
+              <li data-i18n="f4Li4">无统计追踪与远端上报，偏好通过 chrome.storage.sync 自动同步</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Warm Highlight Banner -->
+    <section class="section">
+      <div class="container">
+        <a class="promo-banner" href="#shortcuts">
+          <div class="promo-banner-left">
+            <img src="./assets/icon-128.png" alt="EasyTab" width="52" height="52" />
+            <div>
+              <h3 data-i18n="bannerTitle">连设置页，也按 macOS 标准细细打磨</h3>
+              <p data-i18n="bannerDesc">基础 / 进阶折叠分层，6 款强调色、3 种毛玻璃材质、4 种分组布局，边调边看实时联动预览窗。</p>
+            </div>
+          </div>
+          <span class="promo-banner-cta" data-i18n="bannerCta">查看快捷键 ›</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Shortcuts Section -->
+    <section class="section" id="shortcuts">
+      <div class="container">
+        <div class="shortcut-head">
+          <div class="section-header" style="margin-bottom:0">
+            <h2 class="section-title" data-i18n="shortcutTitle">双手不离键盘</h2>
+            <p class="section-lede" data-i18n="shortcutLede">默认唤起键 ⌥Q（Windows / Linux 为 Alt+Q），并针对 macOS Option 组合字符做了物理键位兼容。</p>
+          </div>
+
+          <div class="seg-switch" role="tablist" aria-label="Platform shortcut switch">
+            <button type="button" data-sc-platform="mac" class="active">macOS</button>
+            <button type="button" data-sc-platform="win">Windows / Linux</button>
+          </div>
+        </div>
+
+        <div class="shortcut-grid" id="shortcut-grid"></div>
+      </div>
+    </section>
+
+    <!-- Centered Install Card (serene Mole pricing-card rhythm) -->
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-header" style="margin:0 auto 30px;text-align:center">
+          <h2 class="section-title" data-i18n="installTitle">三步装进浏览器</h2>
+          <p class="section-lede" data-i18n="installLede">完全免费开源，下载安装包或从源码构建均可。</p>
+        </div>
+
+        <div class="install-card">
+          <div class="seg-switch" role="tablist" aria-label="Install method">
+            <button type="button" data-install-tab="zip" class="active" data-i18n="installTabZip">下载安装包（推荐）</button>
+            <button type="button" data-install-tab="src" data-i18n="installTabSrc">从源码构建</button>
+          </div>
+
+          <div>
+            <span class="install-badge" data-i18n="installBadge">MIT 开源 · 永久免费</span>
+          </div>
+          <h3 class="install-price-word" data-i18n="installHeadline">零订阅，纯本机</h3>
+          <p class="install-sub" data-i18n="installSub">不采集数据、不弹出广告，更新透明托管在 GitHub Releases</p>
+
+          <div id="install-zip-panel">
+            <ol class="install-steps">
+              <li><span class="step-num">1</span><span data-i18n="zipStep1">点击下方按钮下载最新的 easytab-chrome.zip 并解压到本地目录</span></li>
+              <li><span class="step-num">2</span><span data-i18n="zipStep2">打开 Chrome 访问 chrome://extensions，开启右上角「开发者模式」</span></li>
+              <li><span class="step-num">3</span><span data-i18n="zipStep3">点击「加载已解压的扩展程序」，选择刚解压的目录即可按下 ⌥Q 使用</span></li>
+            </ol>
+          </div>
+
+          <div id="install-src-panel" hidden>
+            <div class="code-box">
+              <button type="button" class="copy-cmd-btn" id="copy-cmd-btn">复制命令</button>
+              <pre style="margin:0"><code>git clone https://github.com/Cunninger/EasyTab.git
+cd EasyTab
+npm install && npm run build</code></pre>
+            </div>
+            <ol class="install-steps">
+              <li><span class="step-num">1</span><span data-i18n="srcStep1">确保本机已安装 Node.js 18+，运行上方命令克隆并构建</span></li>
+              <li><span class="step-num">2</span><span data-i18n="srcStep2">打开 chrome://extensions 并开启右上角「开发者模式」</span></li>
+              <li><span class="step-num">3</span><span data-i18n="srcStep3">点击「加载已解压的扩展程序」，选择 .output/chrome-mv3 目录</span></li>
+            </ol>
+          </div>
+
+          <div class="install-cta-row">
+            <a class="pill-btn pill-btn--primary" href="https://github.com/Cunninger/EasyTab/releases/latest" target="_blank" rel="noopener" data-i18n="ctaDownload">下载最新版 ZIP</a>
+            <a class="pill-btn pill-btn--secondary" href="https://github.com/Cunninger/EasyTab" target="_blank" rel="noopener" data-i18n="ctaSource">查看 GitHub 源码</a>
+          </div>
+
+          <div class="install-checks">
+            <span data-i18n="chk1">全本地运行</span>
+            <span data-i18n="chk2">0 KB 常驻注入</span>
+            <span data-i18n="chk3">Shadow DOM 隔离</span>
+            <span data-i18n="chk4">65 项单测保障</span>
+            <span data-i18n="chk5">中英双语界面</span>
+            <span data-i18n="chk6">JSON 配置迁移</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Open-source Cards -->
+    <section class="section">
+      <div class="container">
+        <div class="repo-grid">
+          <a class="info-card" href="https://github.com/Cunninger/EasyTab" target="_blank" rel="noopener">
+            <div class="info-card-top">
+              <h4>Cunninger / EasyTab</h4>
+              <span class="info-badge">MIT License</span>
+            </div>
+            <p data-i18n="repoDesc">基于 WXT、Preact、TypeScript（strict）、tldts 与 Tailwind CSS 构建，CI 自动运行类型检查、单元测试与扩展打包。</p>
+          </a>
+          <a class="info-card" href="https://github.com/Cunninger/EasyTab/issues" target="_blank" rel="noopener">
+            <div class="info-card-top">
+              <h4 data-i18n="issuesTitle">反馈与建议</h4>
+              <span class="info-badge">GitHub Issues</span>
+            </div>
+            <p data-i18n="issuesDesc">遇到兼容问题或有新的交互想法，欢迎在 GitHub 提 Issue 或 Pull Request 一起打磨。</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Accordion -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" data-i18n="faqTitle">你会关心的事</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary><span data-i18n="faq1Q">为什么快捷键是 ⌥Q 而不是 Cmd+Tab / Alt+Tab？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
+            <div class="faq-answer"><p data-i18n="faq1A">浏览器出于安全限制，不允许扩展接管 Cmd+Tab 或 Alt+Tab 等系统级保留快捷键。⌥Q 在单手操作时同样顺手，你也可以随时在 chrome://extensions/shortcuts 自由修改成自己习惯的组合键。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="faq2Q">会改动我 Chrome 顶部的原生标签组吗？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
+            <div class="faq-answer"><p data-i18n="faq2A">默认不会。域名、窗口与标签组视图仅在 EasyTab 悬浮面板内做无损视觉归类，顶部标签栏保持原样。如果你希望一键按域名写入 Chrome 原生标签组，可在设置页进阶选项中主动开启。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="faq3Q">平时开着 50 个网页会占额外内存吗？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
+            <div class="faq-answer"><p data-i18n="faq3A">不会。EasyTab 采用 registration: "runtime" 纯按需注入机制，平时不往网页中常驻注入任何脚本，只有当你真正按下 ⌥Q 唤起面板的那个标签页才会即时挂载。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="faq4Q">背后实时窥视在 chrome:// 等内部页面怎么工作？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
+            <div class="faq-answer"><p data-i18n="faq4A">由于浏览器禁止在 chrome:// 或应用商店页面叠加网页浮层，EasyTab 会自动降级为一个可停靠的轻量独立小窗，同样支持悬停预览与一键还原原标签。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="faq5Q">遇到后台休眠或冻结的标签页（例如 X）会卡住吗？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
+            <div class="faq-answer"><p data-i18n="faq5A">不会。已休眠（Memory Saver）的标签页默认会跳过唤醒以节省流量与时间；被 Chrome 临时冻结主线程的活跃标签页，在预挂载超时时会自动先切过去唤醒解冻再挂载浮层，彻底告别静默卡死。</p></div>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="faq6Q">换电脑或重装扩展时怎么保留我的设置？</span><span class="faq-plus" aria-hidden="true">+</span></summary>
+            <div class="faq-answer"><p data-i18n="faq6A">偏好设置默认通过 chrome.storage.sync 随你的 Chrome 账号自动同步；同时设置页也提供一键导出 / 导入 JSON 备份文件。</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Full-Bleed Warm Dark Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="foot-top">
+        <div class="foot-brand">
+          <h2>EasyTab · 易</h2>
+          <p data-i18n="footTagline">让每一次标签切换，都轻快有序</p>
+          <a class="foot-version" href="https://github.com/Cunninger/EasyTab/releases/latest" target="_blank" rel="noopener">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span data-i18n="footUpdates">v0.12.0 · 更新日志</span>
+          </a>
+        </div>
+
+        <div class="foot-cols">
+          <div class="foot-col">
+            <h3 data-i18n="footCol1">产品</h3>
+            <ul>
+              <li><a href="#overview" data-i18n="navOverview">总览</a></li>
+              <li><a href="#features" data-i18n="navFeatures">亮点</a></li>
+              <li><a href="#shortcuts" data-i18n="navShortcuts">快捷键</a></li>
+              <li><a href="#install" data-i18n="navInstall">安装</a></li>
+            </ul>
+          </div>
+          <div class="foot-col">
+            <h3 data-i18n="footCol2">资源</h3>
+            <ul>
+              <li><a href="https://github.com/Cunninger/EasyTab/releases/latest" target="_blank" rel="noopener">Releases</a></li>
+              <li><a href="#faq" data-i18n="navFaq">常见问题</a></li>
+              <li><a href="https://github.com/Cunninger/EasyTab/issues" target="_blank" rel="noopener">Issues</a></li>
+            </ul>
+          </div>
+          <div class="foot-col">
+            <h3 data-i18n="footCol3">开源与协议</h3>
+            <ul>
+              <li><a href="https://github.com/Cunninger/EasyTab" target="_blank" rel="noopener">GitHub</a></li>
+              <li><a href="https://github.com/Cunninger/EasyTab/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></li>
+              <li><a href="https://github.com/Cunninger/EasyTab/blob/main/README.md" target="_blank" rel="noopener">README</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot-bottom">
+        <span data-i18n="footNote">EasyTab 基于 MIT 协议开源 · 源码与发布包托管于 GitHub (Cunninger/EasyTab)</span>
+        <span>© 2026 EasyTab</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

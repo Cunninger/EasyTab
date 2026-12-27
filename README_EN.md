@@ -16,7 +16,7 @@
 
 [简体中文](./README.md) · **English**
 
-[Install](#quick-install) · [Highlights](#highlights) · [Layouts](#four-configurable-group-layouts) · [Shortcuts](#default-shortcuts) · [Development](#local-development)
+[Website](https://easytab.codeme.asia) · [Install](#quick-install) · [Highlights](#highlights) · [Layouts](#four-configurable-group-layouts) · [Shortcuts](#default-shortcuts) · [Development](#local-development)
 
 <br/>
 

@@ -7,6 +7,7 @@
     "type": "git",
     "url": "https://github.com/Cunninger/EasyTab.git"
   },
+  "homepage": "https://easytab.codeme.asia",
   "type": "module",
   "description": "Fast AltTab-style Chrome tab switcher with multi-view & domain grouping",
   "scripts": {

@@ -1,0 +1,7 @@
+services:
+  easytab-site:
+    build: .
+    container_name: easytab-site
+    restart: unless-stopped
+    ports:
+      - "8088:80"
