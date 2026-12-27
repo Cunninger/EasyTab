@@ -247,3 +247,101 @@ export function buildGhostStyleVars(
     '--et-ghost-active-opacity': String(profile.activeRowOpacity),
   };
 }
+
+export interface PersistedOverlayPeekSession {
+  originWindowId: number;
+  originTabId: number;
+  currentTabId: number;
+}
+
+export function parsePersistedOverlayPeekSession(raw: unknown): PersistedOverlayPeekSession | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const { originWindowId, originTabId, currentTabId } = obj;
+  if (
+    typeof originWindowId !== 'number' ||
+    typeof originTabId !== 'number' ||
+    typeof currentTabId !== 'number' ||
+    !Number.isFinite(originWindowId) ||
+    !Number.isFinite(originTabId) ||
+    !Number.isFinite(currentTabId)
+  ) {
+    return null;
+  }
+  return {
+    originWindowId: Math.trunc(originWindowId),
+    originTabId: Math.trunc(originTabId),
+    currentTabId: Math.trunc(currentTabId),
+  };
+}
+
+export type TimeoutResult<T> = { timedOut: false; value: T } | { timedOut: true };
+
+export function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<TimeoutResult<T>> {
+  return new Promise<TimeoutResult<T>>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve({ timedOut: true });
+      }
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ timedOut: false, value });
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+export function classifyRuntimeSendError(
+  rawMessage: string | undefined,
+): 'no-receiver' | 'access-denied' | 'other' {
+  const msg = (rawMessage ?? '').toLowerCase();
+  if (
+    msg.includes('receiving end does not exist') ||
+    msg.includes('could not establish connection') ||
+    msg.includes('message port closed before a response was received')
+  ) {
+    return 'no-receiver';
+  }
+  if (
+    msg.includes('cannot access') ||
+    msg.includes('showing error page') ||
+    msg.includes('extensions gallery')
+  ) {
+    return 'access-denied';
+  }
+  return 'other';
+}
+
+export function classifyExecuteScriptError(
+  err: unknown,
+): 'access-denied' | 'tab-gone' | 'other' {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  const msg = raw.toLowerCase();
+  if (msg.includes('no tab with id') || msg.includes('tab not found')) {
+    return 'tab-gone';
+  }
+  if (
+    msg.includes('cannot access') ||
+    msg.includes('showing error page') ||
+    msg.includes('extensions gallery') ||
+    msg.includes('chrome-extension://') ||
+    msg.includes('cannot be scripted') ||
+    msg.includes('blocked')
+  ) {
+    return 'access-denied';
+  }
+  return 'other';
+}

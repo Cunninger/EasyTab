@@ -94,6 +94,8 @@ export function useLivePeekController({
     restoreState?.pointer ?? null,
   );
   const lastPeekedTabIdRef = useRef<number | null>(restoreState?.activePeekTabId ?? null);
+  const pendingPeekTabIdRef = useRef<number | null>(null);
+  const lastAttemptedTabIdRef = useRef<number | null>(restoreState?.activePeekTabId ?? null);
   const hasPeekActivityRef = useRef<boolean>(
     restoreState?.activePeekTabId !== null && restoreState?.activePeekTabId !== undefined,
   );
@@ -151,6 +153,7 @@ export function useLivePeekController({
     if (peekTimerRef.current !== null) {
       window.clearTimeout(peekTimerRef.current);
       peekTimerRef.current = null;
+      pendingPeekTabIdRef.current = null;
     }
   }, []);
 
@@ -167,15 +170,19 @@ export function useLivePeekController({
   const schedulePeekTab = useCallback(
     (tab: TabItem, delayMs: number, explicitIndex?: number) => {
       cancelPendingPeek();
+      lastAttemptedTabIdRef.current = tab.id;
       if (tab.id === lastPeekedTabIdRef.current) {
+        pendingPeekTabIdRef.current = null;
         if (isOverlayPeek) scheduleAutoGhost();
         return;
       }
       if (settings.peekSkipDiscarded && tab.discarded) {
+        pendingPeekTabIdRef.current = null;
         wakeFromGhost();
         setPeekBanner({ kind: 'skipped-discarded', tab });
         return;
       }
+      pendingPeekTabIdRef.current = tab.id;
       peekTimerRef.current = window.setTimeout(() => {
         peekTimerRef.current = null;
         if (isOverlayPeek) {
@@ -214,10 +221,16 @@ export function useLivePeekController({
               setPeekBanner({ kind: 'peeking', tab });
               scheduleAutoGhost();
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => {
+              if (pendingPeekTabIdRef.current === tab.id) {
+                pendingPeekTabIdRef.current = null;
+              }
+            });
           return;
         }
 
+        pendingPeekTabIdRef.current = null;
         lastPeekedTabIdRef.current = tab.id;
         setPeekBanner({ kind: 'peeking', tab });
         void sendRuntimeMessage({
@@ -274,7 +287,25 @@ export function useLivePeekController({
     [activePeekMode, onSelectIndex, schedulePeekTab, settings.peekDelay],
   );
 
+  const handleRowHoverMove = useCallback(
+    (tab: TabItem, flatIndex: number) => {
+      onSelectIndex(flatIndex);
+      if (!activePeekMode) return;
+      if (
+        tab.id === lastPeekedTabIdRef.current ||
+        tab.id === pendingPeekTabIdRef.current ||
+        tab.id === lastAttemptedTabIdRef.current
+      ) {
+        return;
+      }
+      hasPeekActivityRef.current = true;
+      schedulePeekTab(tab, getPeekHoverDelayMs(settings.peekDelay), flatIndex);
+    },
+    [activePeekMode, onSelectIndex, schedulePeekTab, settings.peekDelay],
+  );
+
   const handleRowHoverLeave = useCallback(() => {
+    lastAttemptedTabIdRef.current = null;
     if (activePeekMode) {
       cancelPendingPeek();
     }
@@ -324,6 +355,8 @@ export function useLivePeekController({
       if (!res.peekActive) {
         hasPeekActivityRef.current = false;
         lastPeekedTabIdRef.current = null;
+        pendingPeekTabIdRef.current = null;
+        lastAttemptedTabIdRef.current = null;
         setPeekBanner({ kind: 'idle' });
       }
       showToast(t(nextEnabled ? 'toastLivePeekEnabled' : 'toastLivePeekDisabled'));
@@ -347,6 +380,7 @@ export function useLivePeekController({
     ghostActive,
     cancelPendingPeek,
     handleRowHoverEnter,
+    handleRowHoverMove,
     handleRowHoverLeave,
     handlePanelMouseMove,
     handleUserActivity,

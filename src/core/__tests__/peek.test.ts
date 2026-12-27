@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   buildGhostStyleVars,
   buildRestoreTargets,
+  classifyExecuteScriptError,
+  classifyRuntimeSendError,
   computePeekOverlayWidth,
   computePeekWindowBounds,
   getGhostDepthProfile,
   getOverlayDockAlignment,
   getPeekHoverDelayMs,
   hasPointerMovedBeyondThreshold,
+  parsePersistedOverlayPeekSession,
   parseSavedPeekBounds,
+  withTimeout,
 } from '../peek';
 
 describe('peek helpers', () => {
@@ -179,5 +183,68 @@ describe('peek helpers', () => {
       '--et-ghost-row-opacity': '0.1',
       '--et-ghost-active-opacity': '0.94',
     });
+  });
+
+  it('validates persisted overlay peek session payloads', () => {
+    expect(
+      parsePersistedOverlayPeekSession({
+        originWindowId: 10,
+        originTabId: 201,
+        currentTabId: 305,
+      }),
+    ).toEqual({
+      originWindowId: 10,
+      originTabId: 201,
+      currentTabId: 305,
+    });
+    expect(parsePersistedOverlayPeekSession(null)).toBeNull();
+    expect(parsePersistedOverlayPeekSession({ originWindowId: 1, originTabId: 2 })).toBeNull();
+    expect(
+      parsePersistedOverlayPeekSession({
+        originWindowId: Number.NaN,
+        originTabId: 2,
+        currentTabId: 3,
+      }),
+    ).toBeNull();
+  });
+
+  it('resolves or times out promises cleanly with withTimeout', async () => {
+    const fast = await withTimeout(Promise.resolve('ready'), 80);
+    expect(fast).toEqual({ timedOut: false, value: 'ready' });
+
+    const hung = await withTimeout(new Promise<string>(() => {}), 25);
+    expect(hung).toEqual({ timedOut: true });
+
+    await expect(withTimeout(Promise.reject(new Error('boom')), 80)).rejects.toThrow('boom');
+
+    // Late rejection after timeout must not surface as unhandled rejection
+    const lateReject = new Promise<string>((_, reject) => {
+      setTimeout(() => reject(new Error('late failure')), 40);
+    });
+    const timedOutResult = await withTimeout(lateReject, 10);
+    expect(timedOutResult).toEqual({ timedOut: true });
+    await new Promise((r) => setTimeout(r, 60));
+  });
+
+  it('classifies runtime sendMessage and executeScript errors accurately', () => {
+    expect(
+      classifyRuntimeSendError('Could not establish connection. Receiving end does not exist.'),
+    ).toBe('no-receiver');
+    expect(
+      classifyRuntimeSendError('The message port closed before a response was received.'),
+    ).toBe('no-receiver');
+    expect(classifyRuntimeSendError('Frame with ID 0 is showing error page')).toBe(
+      'access-denied',
+    );
+    expect(classifyRuntimeSendError('Unexpected error')).toBe('other');
+
+    expect(classifyExecuteScriptError(new Error('Frame with ID 0 is showing error page'))).toBe(
+      'access-denied',
+    );
+    expect(classifyExecuteScriptError(new Error('Cannot access contents of the page.'))).toBe(
+      'access-denied',
+    );
+    expect(classifyExecuteScriptError(new Error('No tab with id: 999.'))).toBe('tab-gone');
+    expect(classifyExecuteScriptError(new Error('Unknown failure'))).toBe('other');
   });
 });

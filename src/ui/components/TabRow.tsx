@@ -25,6 +25,7 @@ interface TabRowProps {
   onTogglePin: () => void;
   onOpenGroupMenu: () => void;
   onHoverEnter?: (el: HTMLDivElement) => void;
+  onHoverMove?: () => void;
   onHoverLeave?: () => void;
   rowRef?: (el: HTMLDivElement | null) => void;
 }
@@ -67,6 +68,7 @@ export function TabRow({
   onTogglePin,
   onOpenGroupMenu,
   onHoverEnter,
+  onHoverMove,
   onHoverLeave,
   rowRef,
 }: TabRowProps) {
@@ -92,7 +94,11 @@ export function TabRow({
       aria-selected={selected}
       data-selected={selected ? 'true' : 'false'}
       onMouseMove={() => {
-        if (!selected) onSelect();
+        if (onHoverMove) {
+          onHoverMove();
+        } else if (!selected) {
+          onSelect();
+        }
       }}
       onMouseEnter={(e) => onHoverEnter?.(e.currentTarget)}
       onMouseLeave={() => onHoverLeave?.()}

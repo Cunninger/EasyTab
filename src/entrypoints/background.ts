@@ -4,6 +4,7 @@ import {
   DEFAULT_SHORTCUT,
   mergeSettings,
   MRU_SESSION_KEY,
+  OVERLAY_PEEK_SESSION_KEY,
   PEEK_BOUNDS_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
 } from '../core/defaults';
@@ -12,8 +13,13 @@ import { planDomainAutoGroup } from '../core/grouping';
 import { reconcileMru, recordTabActivation, removeTabFromMru, sortTabsByMru } from '../core/mru';
 import {
   buildRestoreTargets,
+  classifyExecuteScriptError,
+  classifyRuntimeSendError,
   computePeekWindowBounds,
+  parsePersistedOverlayPeekSession,
   parseSavedPeekBounds,
+  withTimeout,
+  type PersistedOverlayPeekSession,
   type SavedPeekBounds,
 } from '../core/peek';
 import { isRestrictedUrl } from '../core/restricted';
@@ -48,7 +54,6 @@ interface OverlayPeekSession {
   originWindowId: number;
   originTabId: number;
   currentTabId: number;
-  switching: boolean;
   transferSeq: number;
 }
 
@@ -57,9 +62,93 @@ let mruLoadPromise: Promise<number[]> | null = null;
 let fallbackWindowId: number | null = null;
 let peekSession: PeekSession | null = null;
 let overlayPeekSession: OverlayPeekSession | null = null;
+let overlayPeekLoadPromise: Promise<OverlayPeekSession | null> | null = null;
+let activeOverlaySwitchCount = 0;
 let activeOverlayTabId: number | null = null;
 let peekBoundsTimer: ReturnType<typeof setTimeout> | null = null;
 let snapshotBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function persistOverlayPeekSession(session: OverlayPeekSession): Promise<void> {
+  const payload: PersistedOverlayPeekSession = {
+    originWindowId: session.originWindowId,
+    originTabId: session.originTabId,
+    currentTabId: session.currentTabId,
+  };
+  try {
+    await chrome.storage.session.set({ [OVERLAY_PEEK_SESSION_KEY]: payload });
+  } catch {
+    // Ignore session storage errors
+  }
+}
+
+async function clearOverlayPeekSession(): Promise<void> {
+  overlayPeekSession = null;
+  try {
+    await chrome.storage.session.remove(OVERLAY_PEEK_SESSION_KEY);
+  } catch {
+    // Ignore session storage errors
+  }
+}
+
+async function ensureOverlayPeekSession(
+  sender?: chrome.runtime.MessageSender,
+  reconstructFromSender = false,
+): Promise<OverlayPeekSession | null> {
+  if (overlayPeekSession !== null) return overlayPeekSession;
+
+  if (!overlayPeekLoadPromise) {
+    overlayPeekLoadPromise = (async () => {
+      try {
+        const stored = await chrome.storage.session.get(OVERLAY_PEEK_SESSION_KEY);
+        if (overlayPeekSession !== null) return overlayPeekSession;
+        const parsed = parsePersistedOverlayPeekSession(stored?.[OVERLAY_PEEK_SESSION_KEY]);
+        if (parsed) {
+          try {
+            await chrome.tabs.get(parsed.currentTabId);
+            overlayPeekSession = {
+              originWindowId: parsed.originWindowId,
+              originTabId: parsed.originTabId,
+              currentTabId: parsed.currentTabId,
+              transferSeq: 0,
+            };
+            activeOverlayTabId = parsed.currentTabId;
+            return overlayPeekSession;
+          } catch {
+            await chrome.storage.session.remove(OVERLAY_PEEK_SESSION_KEY);
+          }
+        }
+      } catch {
+        // Ignore session storage read errors
+      } finally {
+        overlayPeekLoadPromise = null;
+      }
+      return overlayPeekSession;
+    })();
+  }
+
+  const loaded = await overlayPeekLoadPromise;
+  if (loaded) return loaded;
+
+  if (
+    reconstructFromSender &&
+    sender?.tab &&
+    typeof sender.tab.id === 'number' &&
+    typeof sender.tab.windowId === 'number'
+  ) {
+    const recovered: OverlayPeekSession = {
+      originWindowId: sender.tab.windowId,
+      originTabId: sender.tab.id,
+      currentTabId: sender.tab.id,
+      transferSeq: 0,
+    };
+    overlayPeekSession = recovered;
+    activeOverlayTabId = sender.tab.id;
+    void persistOverlayPeekSession(recovered);
+    return recovered;
+  }
+
+  return null;
+}
 
 function sanitizeFavIconUrl(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
@@ -119,7 +208,7 @@ async function queryRecentlyClosed(limit = 15): Promise<RecentlyClosedItem[]> {
 }
 
 function scheduleSnapshotBroadcast(): void {
-  if (overlayPeekSession?.switching || (peekSession && !peekSession.confirmed)) {
+  if (activeOverlaySwitchCount > 0 || (peekSession && !peekSession.confirmed)) {
     // Still allow broadcasts if a tab closed or title updated, except skip rapid tab-switch noise
   }
   if (snapshotBroadcastTimer !== null) {
@@ -127,7 +216,7 @@ function scheduleSnapshotBroadcast(): void {
   }
   snapshotBroadcastTimer = setTimeout(() => {
     snapshotBroadcastTimer = null;
-    if (overlayPeekSession?.switching) return;
+    if (activeOverlaySwitchCount > 0) return;
     const msg: WindowMessage = { type: 'SNAPSHOT_UPDATED' };
     void chrome.runtime.sendMessage(msg).catch(() => {});
     const targetTabId = overlayPeekSession?.currentTabId ?? activeOverlayTabId;
@@ -328,16 +417,25 @@ async function getActiveShortcut(): Promise<string> {
 }
 
 async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapshot> {
-  const [settings, shortcut, rawWindows, rawGroups, rawTabs, mruOrder, recentlyClosed] =
-    await Promise.all([
-      readSettings(),
-      getActiveShortcut(),
-      chrome.windows.getAll({ windowTypes: ['normal'] }),
-      chrome.tabGroups.query({}),
-      chrome.tabs.query({ windowType: 'normal' }),
-      ensureMruLoaded(),
-      queryRecentlyClosed(15),
-    ]);
+  const [
+    settings,
+    shortcut,
+    rawWindows,
+    rawGroups,
+    rawTabs,
+    mruOrder,
+    recentlyClosed,
+    restoredOverlaySession,
+  ] = await Promise.all([
+    readSettings(),
+    getActiveShortcut(),
+    chrome.windows.getAll({ windowTypes: ['normal'] }),
+    chrome.tabGroups.query({}),
+    chrome.tabs.query({ windowType: 'normal' }),
+    ensureMruLoaded(),
+    queryRecentlyClosed(15),
+    ensureOverlayPeekSession(),
+  ]);
 
   const sortedWindows = rawWindows
     .filter((w): w is chrome.windows.Window & { id: number } => typeof w.id === 'number')
@@ -357,7 +455,7 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
   const effectiveOverrideWindowId =
     overrideWindowId ??
     peekSession?.originWindowId ??
-    overlayPeekSession?.originWindowId ??
+    restoredOverlaySession?.originWindowId ??
     undefined;
 
   const focusedWindow =
@@ -379,8 +477,8 @@ async function buildSnapshot(overrideWindowId?: number): Promise<SwitcherSnapsho
   const activeTabId =
     peekSession && !peekSession.confirmed && peekSession.originTabId !== null
       ? peekSession.originTabId
-      : overlayPeekSession
-        ? overlayPeekSession.originTabId
+      : restoredOverlaySession
+        ? restoredOverlaySession.originTabId
         : (activeTabInCurrent?.id ?? null);
 
   const reconciledMru = reconcileMru(
@@ -506,17 +604,20 @@ async function openFallbackPopup(): Promise<void> {
   await openFallbackWindow();
 }
 
-async function sendOverlayMessageWithTimeout(
+type OverlaySendStatus = 'ok' | 'no-receiver' | 'access-denied' | 'timeout' | 'failed';
+type MountOverlayOutcome = 'mounted' | 'timeout' | 'denied';
+
+async function sendOverlayMessageDetailed(
   tabId: number,
   message: ContentMessage,
-  timeoutMs = 180,
-): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
+  timeoutMs = 200,
+): Promise<OverlaySendStatus> {
+  return new Promise<OverlaySendStatus>((resolve) => {
     let settled = false;
     const timer = setTimeout(() => {
       if (!settled) {
         settled = true;
-        resolve(false);
+        resolve('timeout');
       }
     }, timeoutMs);
 
@@ -525,12 +626,21 @@ async function sendOverlayMessageWithTimeout(
       settled = true;
       clearTimeout(timer);
       if (chrome.runtime.lastError) {
-        resolve(false);
+        const kind = classifyRuntimeSendError(chrome.runtime.lastError.message);
+        resolve(kind === 'other' ? 'failed' : kind);
         return;
       }
-      resolve(Boolean(response?.ok));
+      resolve(response?.ok ? 'ok' : 'failed');
     });
   });
+}
+
+async function sendOverlayMessageWithTimeout(
+  tabId: number,
+  message: ContentMessage,
+  timeoutMs = 180,
+): Promise<boolean> {
+  return (await sendOverlayMessageDetailed(tabId, message, timeoutMs)) === 'ok';
 }
 
 function isOwnOptionsUrl(rawUrl: string | undefined): boolean {
@@ -542,28 +652,81 @@ function isOwnOptionsUrl(rawUrl: string | undefined): boolean {
   }
 }
 
+interface MountOverlayTimeouts {
+  pingTimeoutMs?: number;
+  injectTimeoutMs?: number;
+  postInjectTimeoutMs?: number;
+}
+
+async function tryMountOverlayOnTab(
+  tabId: number,
+  payload: ContentMessage,
+  ownOptions: boolean,
+  timeouts?: MountOverlayTimeouts,
+): Promise<MountOverlayOutcome> {
+  const pingStatus = await sendOverlayMessageDetailed(
+    tabId,
+    payload,
+    timeouts?.pingTimeoutMs ?? (ownOptions ? 350 : 200),
+  );
+  if (pingStatus === 'ok') {
+    activeOverlayTabId = tabId;
+    return 'mounted';
+  }
+  if (pingStatus === 'access-denied') {
+    return 'denied';
+  }
+  if (ownOptions) {
+    return pingStatus === 'timeout' ? 'timeout' : 'denied';
+  }
+  if (pingStatus === 'timeout') {
+    // Background renderer IPC or JS main thread is frozen/unresponsive while inactive
+    return 'timeout';
+  }
+
+  try {
+    const injectRes = await withTimeout(
+      chrome.scripting.executeScript({
+        target: { tabId },
+        files: ['content-scripts/content.js'],
+        injectImmediately: true,
+      }),
+      timeouts?.injectTimeoutMs ?? 260,
+    );
+    if (injectRes.timedOut) {
+      return 'timeout';
+    }
+  } catch (err) {
+    const kind = classifyExecuteScriptError(err);
+    return kind === 'access-denied' || kind === 'tab-gone' ? 'denied' : 'denied';
+  }
+
+  const postStatus = await sendOverlayMessageDetailed(
+    tabId,
+    payload,
+    timeouts?.postInjectTimeoutMs ?? 450,
+  );
+  if (postStatus === 'ok') {
+    activeOverlayTabId = tabId;
+    return 'mounted';
+  }
+  if (postStatus === 'timeout') {
+    return 'timeout';
+  }
+  return 'denied';
+}
+
 async function mountOverlayOnTab(
   tabId: number,
   payload: ContentMessage,
   ownOptions: boolean,
 ): Promise<boolean> {
-  let delivered = await sendOverlayMessageWithTimeout(tabId, payload, ownOptions ? 350 : 180);
-  if (!delivered && !ownOptions) {
-    // Dynamically inject into pre-existing tabs that were open before extension load/reload
-    try {
-      await chrome.scripting.executeScript({
-        target: { tabId },
-        files: ['content-scripts/content.js'],
-      });
-      delivered = await sendOverlayMessageWithTimeout(tabId, payload, 350);
-    } catch {
-      delivered = false;
-    }
-  }
-  if (delivered) {
-    activeOverlayTabId = tabId;
-  }
-  return delivered;
+  const outcome = await tryMountOverlayOnTab(tabId, payload, ownOptions, {
+    pingTimeoutMs: ownOptions ? 350 : 220,
+    injectTimeoutMs: 500,
+    postInjectTimeoutMs: 500,
+  });
+  return outcome === 'mounted';
 }
 
 async function closeOverlayOnTab(tabId: number): Promise<void> {
@@ -590,22 +753,22 @@ async function handleToggleCommand(): Promise<void> {
       (ownOptions || !isRestrictedUrl(url));
 
     if (injectable && activeTab && typeof activeTab.id === 'number' && typeof activeTab.windowId === 'number') {
-      const [snapshot, shortcut] = await Promise.all([
+      const [snapshot, shortcut, existingSession] = await Promise.all([
         buildSnapshot(activeTab.windowId),
         getActiveShortcut(),
+        ensureOverlayPeekSession(),
       ]);
-      const hadSession = overlayPeekSession !== null;
-      if (!hadSession || overlayPeekSession?.currentTabId !== activeTab.id) {
-        if (overlayPeekSession && overlayPeekSession.currentTabId !== activeTab.id) {
-          void closeOverlayOnTab(overlayPeekSession.currentTabId);
+      if (!existingSession || existingSession.currentTabId !== activeTab.id) {
+        if (existingSession && existingSession.currentTabId !== activeTab.id) {
+          void closeOverlayOnTab(existingSession.currentTabId);
         }
         overlayPeekSession = {
           originWindowId: activeTab.windowId,
           originTabId: activeTab.id,
           currentTabId: activeTab.id,
-          switching: false,
           transferSeq: 0,
         };
+        await persistOverlayPeekSession(overlayPeekSession);
       }
       const payload: ContentMessage = {
         type: 'OPEN_OR_STEP_OVERLAY',
@@ -617,7 +780,7 @@ async function handleToggleCommand(): Promise<void> {
       };
       const delivered = await mountOverlayOnTab(activeTab.id, payload, ownOptions);
       if (delivered) return;
-      overlayPeekSession = null;
+      await clearOverlayPeekSession();
     }
 
     // Fallback to docked popup window on chrome://, Web Store, or uninjectable tabs
@@ -700,7 +863,10 @@ async function executeGroupByDomain(
   return { groupedTabCount, groupCount: plans.length };
 }
 
-async function handleMessage(message: RuntimeMessage): Promise<unknown> {
+async function handleMessage(
+  message: RuntimeMessage,
+  sender?: chrome.runtime.MessageSender,
+): Promise<unknown> {
   switch (message.type) {
     case 'GET_SNAPSHOT':
       return buildSnapshot(message.overrideWindowId);
@@ -739,7 +905,7 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     }
 
     case 'PEEK_OVERLAY_TAB': {
-      const session = overlayPeekSession;
+      const session = await ensureOverlayPeekSession(sender, true);
       if (!session) {
         return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
       }
@@ -765,6 +931,10 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
 
       const seq = ++session.transferSeq;
       const snapshot = await buildSnapshot(session.originWindowId);
+      if (!overlayPeekSession || overlayPeekSession.transferSeq !== seq) {
+        return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+      }
+
       const payload: ContentMessage = {
         type: 'OPEN_OR_STEP_OVERLAY',
         triggerMode: snapshot.settings.triggerMode,
@@ -775,29 +945,86 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
         initialSnapshot: snapshot,
       };
 
-      const mounted = await mountOverlayOnTab(message.tabId, payload, ownOptions);
+      const preMount = await tryMountOverlayOnTab(message.tabId, payload, ownOptions);
       if (!overlayPeekSession || overlayPeekSession.transferSeq !== seq) {
-        if (mounted && overlayPeekSession?.currentTabId !== message.tabId) {
+        if (preMount === 'mounted' && overlayPeekSession?.currentTabId !== message.tabId) {
           void closeOverlayOnTab(message.tabId);
         }
         return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
       }
-      if (!mounted) {
+      if (preMount === 'denied') {
         return { ok: false, reason: 'restricted' } satisfies OverlayPeekTransferResult;
       }
 
       const prevTabId = overlayPeekSession.currentTabId;
-      overlayPeekSession.switching = true;
+
+      if (preMount === 'mounted') {
+        activeOverlaySwitchCount += 1;
+        overlayPeekSession.currentTabId = message.tabId;
+        try {
+          await chrome.tabs.update(message.tabId, { active: true });
+        } catch {
+          if (overlayPeekSession && overlayPeekSession.transferSeq === seq) {
+            overlayPeekSession.currentTabId = prevTabId;
+          }
+          void closeOverlayOnTab(message.tabId);
+          return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+        } finally {
+          activeOverlaySwitchCount = Math.max(0, activeOverlaySwitchCount - 1);
+        }
+        if (overlayPeekSession && overlayPeekSession.transferSeq === seq) {
+          void persistOverlayPeekSession(overlayPeekSession);
+        }
+        if (prevTabId !== message.tabId) {
+          void closeOverlayOnTab(prevTabId);
+        }
+        return { ok: true, transferred: true } satisfies OverlayPeekTransferResult;
+      }
+
+      // preMount === 'timeout': Background tab main thread is likely Frozen by Chrome.
+      // Activate the tab first to unfreeze its renderer, then mount the overlay immediately.
+      activeOverlaySwitchCount += 1;
       overlayPeekSession.currentTabId = message.tabId;
       try {
-        await chrome.tabs.update(message.tabId, { active: true });
-      } catch {
-        overlayPeekSession.switching = false;
-        overlayPeekSession.currentTabId = prevTabId;
-        void closeOverlayOnTab(message.tabId);
-        return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+        try {
+          await chrome.tabs.update(message.tabId, { active: true });
+        } catch {
+          if (overlayPeekSession && overlayPeekSession.transferSeq === seq) {
+            overlayPeekSession.currentTabId = prevTabId;
+          }
+          return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+        }
+
+        const wokeMount = await tryMountOverlayOnTab(message.tabId, payload, ownOptions, {
+          pingTimeoutMs: 450,
+          injectTimeoutMs: 700,
+          postInjectTimeoutMs: 650,
+        });
+
+        if (!overlayPeekSession || overlayPeekSession.transferSeq !== seq) {
+          if (wokeMount === 'mounted' && overlayPeekSession?.currentTabId !== message.tabId) {
+            void closeOverlayOnTab(message.tabId);
+          }
+          return { ok: false, reason: 'unavailable' } satisfies OverlayPeekTransferResult;
+        }
+
+        if (wokeMount !== 'mounted') {
+          overlayPeekSession.currentTabId = prevTabId;
+          void persistOverlayPeekSession(overlayPeekSession);
+          if (prevTabId !== message.tabId) {
+            try {
+              await chrome.tabs.update(prevTabId, { active: true });
+            } catch {
+              // Previous tab may have closed
+            }
+          }
+          return { ok: false, reason: 'restricted' } satisfies OverlayPeekTransferResult;
+        }
+      } finally {
+        activeOverlaySwitchCount = Math.max(0, activeOverlaySwitchCount - 1);
       }
-      overlayPeekSession.switching = false;
+
+      void persistOverlayPeekSession(overlayPeekSession);
       if (prevTabId !== message.tabId) {
         void closeOverlayOnTab(prevTabId);
       }
@@ -805,10 +1032,13 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     }
 
     case 'CANCEL_OVERLAY_PEEK': {
-      const session = overlayPeekSession;
+      const session = await ensureOverlayPeekSession(sender, true);
       if (session) {
-        overlayPeekSession = null;
+        await clearOverlayPeekSession();
         await closeOverlayOnTab(session.currentTabId);
+        if (typeof sender?.tab?.id === 'number' && sender.tab.id !== session.currentTabId) {
+          await closeOverlayOnTab(sender.tab.id);
+        }
         if (session.currentTabId !== session.originTabId) {
           try {
             await chrome.tabs.update(session.originTabId, { active: true });
@@ -821,10 +1051,13 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     }
 
     case 'CONFIRM_OVERLAY_PEEK': {
-      const session = overlayPeekSession;
+      const session = await ensureOverlayPeekSession(sender, true);
       if (session) {
-        overlayPeekSession = null;
+        await clearOverlayPeekSession();
         await closeOverlayOnTab(session.currentTabId);
+        if (typeof sender?.tab?.id === 'number' && sender.tab.id !== session.currentTabId) {
+          await closeOverlayOnTab(sender.tab.id);
+        }
         const current = await ensureMruLoaded();
         await persistMru(recordTabActivation(current, session.currentTabId));
       }
@@ -832,10 +1065,13 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     }
 
     case 'ACTIVATE_TAB': {
-      if (overlayPeekSession) {
-        const overlaySession = overlayPeekSession;
-        overlayPeekSession = null;
+      const overlaySession = await ensureOverlayPeekSession();
+      if (overlaySession) {
+        await clearOverlayPeekSession();
         await closeOverlayOnTab(overlaySession.currentTabId);
+      }
+      if (typeof sender?.tab?.id === 'number' && sender.tab.id !== overlaySession?.currentTabId) {
+        await closeOverlayOnTab(sender.tab.id);
       }
       const session = peekSession;
       if (session) {
@@ -896,10 +1132,13 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     }
 
     case 'RESTORE_CLOSED_SESSION': {
-      if (overlayPeekSession) {
-        const overlaySession = overlayPeekSession;
-        overlayPeekSession = null;
+      const overlaySession = await ensureOverlayPeekSession();
+      if (overlaySession) {
+        await clearOverlayPeekSession();
         await closeOverlayOnTab(overlaySession.currentTabId);
+      }
+      if (typeof sender?.tab?.id === 'number' && sender.tab.id !== overlaySession?.currentTabId) {
+        await closeOverlayOnTab(sender.tab.id);
       }
       const session = peekSession;
       if (session) {
@@ -1008,12 +1247,16 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
 
       let peekActive = false;
       if (message.hostMode === 'overlay') {
+        const existingOverlaySession = await ensureOverlayPeekSession();
         if (message.enabled) {
-          if (overlayPeekSession) {
+          if (existingOverlaySession) {
             peekActive = true;
           } else {
             let targetTab: chrome.tabs.Tab | undefined;
-            if (typeof activeOverlayTabId === 'number') {
+            if (typeof sender?.tab?.id === 'number') {
+              targetTab = sender.tab;
+            }
+            if (!targetTab && typeof activeOverlayTabId === 'number') {
               try {
                 targetTab = await chrome.tabs.get(activeOverlayTabId);
               } catch {
@@ -1033,16 +1276,16 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
                 originWindowId: targetTab.windowId,
                 originTabId: targetTab.id,
                 currentTabId: targetTab.id,
-                switching: false,
                 transferSeq: 0,
               };
               activeOverlayTabId = targetTab.id;
+              await persistOverlayPeekSession(overlayPeekSession);
               peekActive = true;
             }
           }
-        } else if (overlayPeekSession) {
-          activeOverlayTabId = overlayPeekSession.currentTabId;
-          overlayPeekSession = null;
+        } else if (existingOverlaySession) {
+          activeOverlayTabId = existingOverlaySession.currentTabId;
+          await clearOverlayPeekSession();
         }
       } else if (message.hostMode === 'window') {
         if (message.enabled) {
@@ -1129,12 +1372,21 @@ export default defineBackground(() => {
   chrome.tabs.onActivated.addListener(({ tabId }) => {
     if (peekSession && !peekSession.confirmed) return;
     if (overlayPeekSession) {
-      if (overlayPeekSession.switching || tabId === overlayPeekSession.currentTabId) return;
-      const stale = overlayPeekSession;
-      overlayPeekSession = null;
-      void closeOverlayOnTab(stale.currentTabId);
+      if (activeOverlaySwitchCount > 0 || tabId === overlayPeekSession.currentTabId) return;
+      const staleTabId = overlayPeekSession.currentTabId;
+      void clearOverlayPeekSession();
+      void closeOverlayOnTab(staleTabId);
     }
     void (async () => {
+      if (!overlayPeekSession && activeOverlaySwitchCount === 0) {
+        const restored = await ensureOverlayPeekSession();
+        if (restored) {
+          if (activeOverlaySwitchCount > 0 || tabId === restored.currentTabId) return;
+          const staleTabId = restored.currentTabId;
+          await clearOverlayPeekSession();
+          void closeOverlayOnTab(staleTabId);
+        }
+      }
       const current = await ensureMruLoaded();
       await persistMru(recordTabActivation(current, tabId));
     })();
@@ -1143,6 +1395,9 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((tabId) => {
     if (activeOverlayTabId === tabId) {
       activeOverlayTabId = null;
+    }
+    if (overlayPeekSession?.currentTabId === tabId) {
+      void clearOverlayPeekSession();
     }
     void (async () => {
       const current = await ensureMruLoaded();
@@ -1246,11 +1501,11 @@ export default defineBackground(() => {
     }
   });
 
-  chrome.runtime.onMessage.addListener((rawMessage: RuntimeMessage, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((rawMessage: RuntimeMessage, sender, sendResponse) => {
     if (!rawMessage || typeof rawMessage.type !== 'string') return false;
     void (async () => {
       try {
-        const data = await handleMessage(rawMessage);
+        const data = await handleMessage(rawMessage, sender);
         const ok: RuntimeResponse = { ok: true, data };
         sendResponse(ok);
       } catch (err) {

@@ -330,6 +330,7 @@ export function SwitcherApp({
     ghostActive,
     cancelPendingPeek,
     handleRowHoverEnter,
+    handleRowHoverMove,
     handleRowHoverLeave,
     handlePanelMouseMove,
     handleUserActivity,
@@ -851,6 +852,7 @@ export function SwitcherApp({
                   onTogglePin={() => void togglePin(tab)}
                   onOpenGroupMenu={() => setGroupMenuTab(tab)}
                   onHoverEnter={() => handleRowHoverEnter(tab, flatIndex)}
+                  onHoverMove={() => handleRowHoverMove(tab, flatIndex)}
                   onHoverLeave={handleRowHoverLeave}
                   rowRef={(el) => {
                     rowRefs.current[flatIndex] = el;
@@ -899,6 +901,7 @@ export function SwitcherApp({
             onTogglePin={() => void togglePin(tab)}
             onOpenGroupMenu={() => setGroupMenuTab(tab)}
             onHoverEnter={() => handleRowHoverEnter(tab, flatIndex)}
+            onHoverMove={() => handleRowHoverMove(tab, flatIndex)}
             onHoverLeave={handleRowHoverLeave}
             rowRef={(el) => {
               rowRefs.current[flatIndex] = el;

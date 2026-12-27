@@ -9,6 +9,8 @@ import '../ui/styles.css';
 
 interface OverlayState {
   ui: ShadowRootContentScriptUi<HTMLElement> | null;
+  mountPromise: Promise<void> | null;
+  closeRequestedWhileMounting: boolean;
   mounted: boolean;
   stepSignal: number;
   container: HTMLElement | null;
@@ -48,6 +50,8 @@ export default defineContentScript({
 
     const state: OverlayState = {
       ui: null,
+      mountPromise: null,
+      closeRequestedWhileMounting: false,
       mounted: false,
       stepSignal: 0,
       container: null,
@@ -60,7 +64,10 @@ export default defineContentScript({
     };
 
     const closeOverlay = () => {
-      if (!state.mounted) return;
+      if (state.mountPromise) {
+        state.closeRequestedWhileMounting = true;
+      }
+      if (!state.mounted && !state.ui) return;
       state.cleanupListeners?.();
       state.cleanupListeners = null;
       if (state.container) {
@@ -133,6 +140,7 @@ export default defineContentScript({
     ) => {
       const nextPeek = Boolean(message.peekOverlay);
       const nextDock: PeekDockMode = message.dock ?? 'center';
+      state.closeRequestedWhileMounting = false;
 
       if (state.mounted && state.container) {
         if (message.restoreState) {
@@ -149,6 +157,23 @@ export default defineContentScript({
         return;
       }
 
+      if (state.mountPromise) {
+        state.peekOverlay = nextPeek;
+        state.dock = nextDock;
+        if (message.restoreState) {
+          state.restoreState = message.restoreState;
+          state.initialSnapshot = message.initialSnapshot;
+          state.mountKey += 1;
+        } else {
+          state.stepSignal += 1;
+        }
+        await state.mountPromise;
+        if (!state.closeRequestedWhileMounting && state.mounted && state.container) {
+          renderIntoContainer();
+        }
+        return;
+      }
+
       state.stepSignal = 0;
       state.peekOverlay = nextPeek;
       state.dock = nextDock;
@@ -156,57 +181,74 @@ export default defineContentScript({
       state.initialSnapshot = message.initialSnapshot;
       state.mountKey += 1;
 
-      state.ui = await createShadowRootUi(ctx, {
-        name: 'easytab-switcher',
-        position: 'overlay',
-        zIndex: 2147483647,
-        onMount: (uiContainer) => {
-          const wrapper = document.createElement('div');
-          wrapper.style.position = 'fixed';
-          wrapper.style.inset = '0';
-          wrapper.style.zIndex = '2147483647';
-          wrapper.style.pointerEvents = 'auto';
-          wrapper.style.overscrollBehavior = 'contain';
+      const task = (async () => {
+        const ui = await createShadowRootUi(ctx, {
+          name: 'easytab-switcher',
+          position: 'overlay',
+          anchor: () => document.body ?? document.documentElement,
+          zIndex: 2147483647,
+          onMount: (uiContainer) => {
+            const wrapper = document.createElement('div');
+            wrapper.style.position = 'fixed';
+            wrapper.style.inset = '0';
+            wrapper.style.zIndex = '2147483647';
+            wrapper.style.pointerEvents = 'auto';
+            wrapper.style.overscrollBehavior = 'contain';
 
-          // Non-passive listeners strictly isolate wheel/touch scroll inside the overlay
-          const handleWheel = (e: WheelEvent) => {
-            e.stopPropagation();
-            const scroller = findScrollContainer(e, wrapper);
-            if (scroller && canElementScrollInDirection(scroller, e.deltaX, e.deltaY)) {
-              return;
-            }
-            e.preventDefault();
-          };
+            // Non-passive listeners strictly isolate wheel/touch scroll inside the overlay
+            const handleWheel = (e: WheelEvent) => {
+              e.stopPropagation();
+              const scroller = findScrollContainer(e, wrapper);
+              if (scroller && canElementScrollInDirection(scroller, e.deltaX, e.deltaY)) {
+                return;
+              }
+              e.preventDefault();
+            };
 
-          const handleTouchMove = (e: TouchEvent) => {
-            e.stopPropagation();
-            const scroller = findScrollContainer(e, wrapper);
-            if (scroller && hasScrollableOverflow(scroller)) {
-              return;
-            }
-            e.preventDefault();
-          };
+            const handleTouchMove = (e: TouchEvent) => {
+              e.stopPropagation();
+              const scroller = findScrollContainer(e, wrapper);
+              if (scroller && hasScrollableOverflow(scroller)) {
+                return;
+              }
+              e.preventDefault();
+            };
 
-          wrapper.addEventListener('wheel', handleWheel, { passive: false });
-          wrapper.addEventListener('touchmove', handleTouchMove, { passive: false });
-          state.cleanupListeners = () => {
-            wrapper.removeEventListener('wheel', handleWheel);
-            wrapper.removeEventListener('touchmove', handleTouchMove);
-          };
+            wrapper.addEventListener('wheel', handleWheel, { passive: false });
+            wrapper.addEventListener('touchmove', handleTouchMove, { passive: false });
+            state.cleanupListeners = () => {
+              wrapper.removeEventListener('wheel', handleWheel);
+              wrapper.removeEventListener('touchmove', handleTouchMove);
+            };
 
-          uiContainer.appendChild(wrapper);
-          state.container = wrapper;
-          state.mounted = true;
-          renderIntoContainer();
-          return wrapper;
-        },
-        onRemove: (wrapper) => {
-          state.cleanupListeners?.();
-          state.cleanupListeners = null;
-          if (wrapper) render(null, wrapper);
-        },
-      });
-      state.ui.mount();
+            uiContainer.appendChild(wrapper);
+            state.container = wrapper;
+            state.mounted = true;
+            renderIntoContainer();
+            return wrapper;
+          },
+          onRemove: (wrapper) => {
+            state.cleanupListeners?.();
+            state.cleanupListeners = null;
+            if (wrapper) render(null, wrapper);
+          },
+        });
+        state.ui = ui;
+        ui.mount();
+        if (state.closeRequestedWhileMounting) {
+          state.closeRequestedWhileMounting = false;
+          closeOverlay();
+        }
+      })();
+
+      state.mountPromise = task;
+      try {
+        await task;
+      } finally {
+        if (state.mountPromise === task) {
+          state.mountPromise = null;
+        }
+      }
     };
 
     chrome.runtime.onMessage.addListener((message: ContentMessage, _sender, sendResponse) => {

@@ -22,6 +22,7 @@ import type {
 export const SETTINGS_STORAGE_KEY = 'easytab_settings_v1';
 export const MRU_SESSION_KEY = 'easytab_mru_v1';
 export const PEEK_BOUNDS_STORAGE_KEY = 'easytab_peek_bounds_v1';
+export const OVERLAY_PEEK_SESSION_KEY = 'easytab_overlay_peek_v1';
 export const COMMAND_TOGGLE_SWITCHER = 'toggle-switcher';
 export const DEFAULT_SHORTCUT = 'Alt+Q';
 
