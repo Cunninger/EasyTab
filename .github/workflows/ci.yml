@@ -40,4 +40,5 @@ jobs:
         with:
           name: easytab-chrome-mv3
           path: .output/easytab-*-chrome.zip
+          include-hidden-files: true
           if-no-files-found: error
